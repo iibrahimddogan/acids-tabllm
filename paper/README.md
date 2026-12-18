@@ -1,14 +1,14 @@
-# 4 Sayfalık IEEE Konferans Bildirisi İş Bölümü (`paper/`)
+# 4 Sayfalık IEEE Konferans Bildirisi Planı (`paper/`)
 
-Ödev teslimi, kaynakça dahil **toplam 4 sayfa**, **İngilizce**, **IEEE konferans şablonunda** hazırlanacaktır.
+Dönem sonunda **İngilizce**, kaynakça dahil **toplam 4 sayfa**, **IEEE konferans şablonunda** bir bildiri teslim edilecektir.
 
-## Bölüm Sahipliği
+## Kim Hangi Bölümü Yazacak? (~1.3 sayfa / kişi)
 
-| IEEE Bildiri Bölümü | Sorumlu | İçerik |
+| Bildiri Bölümü | Sorumlu Kişi | Ne Yazacak? |
 |---|---|---|
-| `Title, Abstract, Keywords, Introduction` | **Parça 3** | Problem tanımı, araç ağlarında anomali tespiti, çalışmanın katkıları |
-| `Related Work` | **Parça 3** | A-CIDS, RoBERTa, TCN ve TabLLM literatür özeti |
-| `Proposed Method` | **Parça 2** (+ Parça 3 TabLLM alt bölümü) | Üçlü özellik füzyonu, TabLLM *serialization*/ara katman *embedding*, UMAP–VAE–FEIF mimarisi ve mimari şema |
-| `Experimental Setup` | **Parça 1** | VeReMi_Extension & ToN-IoT detayları, orijinal `%80/%20` train–test protokolü, 5 seed, veri sızıntısı önlemleri, referans repo eksikleri |
-| `Results and Discussion` | **Parça 2** & **Parça 1** | Üç düzeyli kıyaslama tablosu (Makale vs M1 vs M2–M4), zorunlu metrikler, karışıklık matrisi, çıkarım süresi ve hata analizi |
-| `Conclusion & References` | **Parça 3** | Genel sonuçlar, gelecek çalışmalar ve 4 sayfa sınırına son düzenleme |
+| `Title, Abstract, Keywords, Introduction` | **Kişi 3** | Araç ağlarında güvenlik problemi, çalışmanın amacı ve katkıları |
+| `Related Work` | **Kişi 3** | A-CIDS, RoBERTa, TCN ve TabLLM hakkında kısa literatür özeti |
+| `Proposed Method` | **Kişi 2** *(+ Kişi 3 TabLLM alt kısmı)* | Üçlü özellik birleştirme, TabLLM cümleleştirme/ara katman *embedding*, UMAP–VAE–FEIF akış şeması |
+| `Experimental Setup` | **Kişi 1** | VeReMi_Extension & ToN-IoT özellikleri, %80/%20 bölünme protokolü (5 seed), veri sızıntısı önlemleri, `Project-A-CIDS` eksikleri |
+| `Results and Discussion` | **Kişi 2** & **Kişi 1** | 3 düzeyli kıyaslama tablosu (Makale vs M1 vs M2–M4), tüm zorunlu metrikler, karışıklık matrisi ve hata analizi |
+| `Conclusion & References` | **Kişi 3** | Genel özet, gelecek çalışmalar ve tüm metni 4 sayfa sınırına oturtma |

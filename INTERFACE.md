@@ -1,54 +1,49 @@
-# Geliştirici Arayüz Sözleşmesi (`INTERFACE.md`)
+# Ortak Çalışma Kuralları (`INTERFACE.md`)
 
-Bu belge, 3 ekip üyesinin birbirinin kodunu bozmadan paralel çalışabilmesi için **kesin dosya yollarını, veri biçimlerini ve veri sızıntısı (*data leakage*) kurallarını** tanımlar.
-
----
-
-## 1. Sabit Dosya Biçimleri ve Yolları
-
-### A) Train–Test Bölünme Dosyaları (`splits/`)
-- **Yol:** `splits/{dataset}_seed{seed}.npz` (örn. `splits/veremi_extension_seed42.npz`)
-- **İçerik (NumPy `.npz` arşivi):**
-  - `train_idx`: `int64`, şekil `(N_train,)` — Eğitim örneklerinin satır indeksleri
-  - `test_idx`: `int64`, şekil `(N_test,)` — Test örneklerinin satır indeksleri (`train_idx` ile kesişimi sıfırdır)
-  - `y`: `int64`, şekil `(N,)` — Tüm satırların etiketleri (`0 = normal`, `1 = saldırı`)
-  - `row_ids`: `int64`, şekil `(N,)` — `(entity_id, timestamp)` sıralaması sonrası `0..N-1` satır kimlikleri
-
-### B) Özellik Çıkarım Çıktıları (`embeddings/`)
-- **Yol:** `embeddings/{dataset}_{branch}.npy` veya tohum bağımlıysa `embeddings/{dataset}_{branch}_seed{seed}.npy`
-  - `branch` değerleri: `roberta`, `tcn`, `tabllm`
-- **Biçim:** NumPy `.npy` dosyası
-  - **Veri tipi (`dtype`):** `np.float32`
-  - **Şekil (`shape`):** `(N, D)` — Satır sayısı `N`, `row_ids` sırasıyla birebir aynı olmalıdır (`NaN` veya `Inf` içeremez).
-
-### C) Deney Sonuç Dosyaları (`results/`)
-- **Yol:** `results/{dataset}_{exp}_seed{seed}.json` (örn. `results/ton_iot_M4_seed42.json`)
-- **Zorunlu JSON Anahtarları:**
-  - `precision` (`float`)
-  - `recall` (`float`)
-  - `f1` (`float`)
-  - `macro_f1` (`float`)
-  - `fpr` (`float` — *False Positive Rate*, Yanlış Pozitif Oranı)
-  - `roc_auc` (`float`)
-  - `inference_time_ms` (`float` — örnek başına veya test kümesi toplam çıkarım süresi)
-  - `confusion_matrix` (`[[TN, FP], [FN, TP]]` listesi)
+Bu dosya, 3 kişinin aynı projede **birbirinin kodunu bozmadan** paralel çalışabilmesi için uyulması gereken tek kurallar listesidir. Bunu "aynı Excel tablosunun satır sırasını bozmama sözleşmesi" gibi düşünebilirsiniz.
 
 ---
 
-## 2. Kırmızı Çizgiler: Veri Sızıntısını Önleme Kuralları
+## 1. Herkesin Kullanacağı 3 Ortak Dosya Formatı
 
-1. **Etiket sütunu (`label` / `y`) asla girdi olamaz:** Ne RoBERTa, ne TCN, ne de TabLLM metinselleştirmesi (*serialization*) sırasında hedef etiket kullanılamaz.
-2. **Öğrenen her adım yalnızca `train_idx` üzerinde eğitilir (`fit`):**
-   - Ölçekleyiciler (`StandardScaler`), `UMAP`, `VAE` ve `FEIF` **sadece `X[train_idx]`** görür.
-   - `X[test_idx]` yalnızca dönüştürme (`transform`) ve son değerlendirme (`predict`) aşamasında kullanılır.
-3. **Ortak bölünme zorunluluğu:** `M1`, `M2`, `M3` ve `M4` deneylerinin tamamı aynı `splits/{dataset}_seed{seed}.npz` dosyalarını kullanmak zorundadır.
-4. **Zamansal ve araç/oturum sırası korunur:** Veri kümesi yüklenirken `(entity_id, timestamp)` sırasına göre deterministik sıralama yapılır; TCN kayan pencereleri (*sliding windows*) farklı araçların/oturumların sınırlarını aşamaz.
+### A) Bölünme Dosyaları (`splits/{dataset}_seed{seed}.npz`) — *Kişi 1 üretir, herkes kullanır*
+- Örnek dosya: `splits/veremi_extension_seed42.npz`
+- İçinde 4 dizi bulunur:
+  - `train_idx`: Eğitimde kullanılacak satır numaraları (%80)
+  - `test_idx`: Sadece en sonda test için kullanılacak satır numaraları (%20)
+  - `y`: Gerçek cevaplar (`0 = normal`, `1 = saldırı`)
+  - `row_ids`: `0, 1, 2, ..., N-1` şeklinde sabit satır sırası
+- **Kural:** `M1`, `M2`, `M3` ve `M4` deneylerinin hepsi **birebir aynı** `.npz` dosyalarını kullanmak zorundadır.
+
+### B) Yapay Zeka Çıktıları (`embeddings/*.npy`) — *Kişi 1 ve Kişi 3 üretir*
+- Her kol, kendi ürettiği sayısal özeti (*embedding*) şu adla kaydeder:
+  - `embeddings/{dataset}_roberta.npy` *(Kişi 1)*
+  - `embeddings/{dataset}_tcn_seed{seed}.npy` *(Kişi 1 — eğitim ölçekleyicisine bağlı olduğu için seed'e göre ayrı)*
+  - `embeddings/{dataset}_tabllm.npy` *(Kişi 3)*
+- **Kural:**
+  - Dosya tipi **NumPy `np.float32`** olmalıdır.
+  - Boyutu **`(N, D)`** olmalıdır (`N` = toplam satır sayısı; satır sırası `splits/*.npz` içindeki `row_ids` ile birebir aynı olmalıdır).
+  - İçinde `NaN` (boş/tanımsız sayı) veya `Inf` (sonsuz) bulunmamalıdır.
+
+### C) Deney Sonuçları (`results/{dataset}_{exp}_seed{seed}.json`) — *Herkes kendi deneyini kaydeder*
+- Örnek dosya: `results/ton_iot_M4_seed42.json`
+- Ödevde zorunlu tutulan şu alanlar mutlaka yer almalıdır:
+  - `precision`, `recall`, `f1`, `macro_f1`, `fpr` (*False Positive Rate* — normal araca yanlışlıkla saldırı deme oranı), `roc_auc`, `inference_time_ms` (çıkarım süresi) ve `confusion_matrix` (`[[TN, FP], [FN, TP]]`).
 
 ---
 
-## 3. Git Dal (*Branch*) Akışı
+## 2. Puan Kıran Hata: Veri Sızıntısı (*Data Leakage*) Yasağı
 
-- `main`: Yalnızca test edilmiş, çalışan ve sözleşmeye uyan kodlar birleştirilir.
-- `feat/part1-data-m1`: Parça 1 (Veri yükleme, sabit split, RoBERTa, TCN, M1).
-- `feat/part2-core-m4`: Parça 2 (UMAP, VAE, FEIF, metrikler, M4 üçlü füzyon).
-- `feat/part3-tabllm-m2m3`: Parça 3 (TabLLM metinselleştirme & *embedding*, M2/M3, IEEE bildiri).
+Sınav sorularını önceden görmek gibi düşün — aşağıdakiler **kesinlikle yasaktır**:
+1. **Cevap sütununu (`label`, `attack_type` vb.) girdiye koyma:** Ne RoBERTa, ne TCN, ne de TabLLM cümleleştirme (*serialization*) aşamasında hedef etiketi göremez.
+2. **Test verisiyle öğrenme yapma:** Ölçekleme (`StandardScaler`), `UMAP`, `VAE` ve `FEIF` **yalnızca `train_idx` satırlarıyla** eğitilir (`fit`). Test satırları (`test_idx`) sadece dönüştürme (`transform`) ve ölçüm (`predict`) aşamasında görülür.
+3. **Araç sınırlarını karıştırma:** TCN kayan pencereleri (*sliding windows*) oluşturulurken farklı araçların veya oturumların kayıtları birbirine karıştırılamaz.
+
+---
+
+## 3. Git Dal (*Branch*) Düzeni
+
+- `main`: Sadece çalışan ve test edilmiş kodlar buraya alınır.
+- `feat/part1-data-m1`: Kişi 1'in çalışma dalı.
+- `feat/part2-core-m4`: Kişi 2'nin çalışma dalı.
+- `feat/part3-tabllm-m2m3`: Kişi 3'ün çalışma dalı.
