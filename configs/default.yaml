@@ -1,0 +1,65 @@
+datasets:
+  veremi_extension:
+    raw_dir: "data/raw/veremi_extension"
+    attack_id: "0709"
+    label_col: "label"
+    entity_col: "sender"
+    timestamp_col: "sendTime"
+  ton_iot:
+    raw_dir: "data/raw/ton_iot"
+    label_col: "label"
+    entity_col: "src_ip"
+    timestamp_col: "ts"
+
+split:
+  test_size: 0.2
+  stratify: true
+  seeds: [42, 43, 44, 45, 46]
+
+branches:
+  roberta:
+    model_name: "roberta-base"
+    max_length: 128
+    batch_size: 128
+    pooling: "mean"
+    output_dim: 768
+    deduplicate: true
+  tcn:
+    window_size: 10
+    hidden_channels: 64
+    output_dim: 32
+    kernel_size: 3
+    num_layers: 3
+    dropout: 0.1
+    batch_size: 512
+  tabllm:
+    model_name: "distilbert-base-uncased"
+    layer_index: -1
+    pooling: "mean"
+    max_length: 256
+    batch_size: 64
+
+umap:
+  n_components: 32
+  n_neighbors: 15
+  min_dist: 0.1
+  metric: "euclidean"
+
+vae:
+  latent_dim: 32
+  top_k: 16
+  epochs: 50
+  batch_size: 128
+  lr: 0.001
+
+feif:
+  n_estimators: 100
+  max_depth: 10
+  splitting_threshold: 0.05
+  threshold_std_k: 2.0
+
+experiments:
+  M1: ["roberta", "tcn"]
+  M2: ["roberta", "tabllm"]
+  M3: ["tcn", "tabllm"]
+  M4: ["roberta", "tcn", "tabllm"]
