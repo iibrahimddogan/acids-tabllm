@@ -1,16 +1,15 @@
 # Veri Setleri Rehberi (`data/`)
 
-Veri dosyaları birkaç GB boyutunda olduğu için GitHub'a yüklenmez (`.gitignore` otomatik engeller). İki veri setini indirip aşağıdaki klasörlere koymanız gerekir:
+Ham veri dosyaları büyük olduğu için GitHub'a yüklenmez (`.gitignore` otomatik engeller), ancak klasör yapısı `.gitkeep` dosyalarıyla hazır bırakılmıştır. İki veri setini indirip tam olarak aşağıdaki konumlara koymanız gerekir:
 
-## 1. VeReMi_Extension (`attack_id 0709`)
-- **Ne içeriyor?** Araç ağlarındaki sahte konum, sahte kimlik ve mesaj engelleme saldırıları (17 özellik, ~3.14 milyon mesaj, ~%30 saldırı).
-- **İndirme adresi:** https://github.com/josephkamel/VeReMi-Dataset
-- **Koyulacağı klasör:** `data/raw/veremi_extension/`
+## 1. VeReMi_Extension
+- **İndirme adresi (Mendeley Data — üye gerekmez, DOI'li resmi kaynak):** https://doi.org/10.17632/k62n4z9gdz.1 (`mixalldata_clean.tar.xz` — 314 MB)
+- **Açılacak dosya yolu:** `data/raw/veremi_extension/mixalldata_clean.csv` (~1.21 GB, 3.19 milyon satır, hedef etiket sütunu: `class`)
 
 ## 2. ToN-IoT
-- **Ne içeriyor?** IoT ve ağ cihazlarından toplanan DDoS, ortadaki adam saldırısı vb. telemetri kayıtları (44 özellik, ~2.69 milyon örnek, ~%24 saldırı).
-- **İndirme adresi:** `https://cloudstor.aarnet.edu.au/plus/s/ds5zW91vdgjEj9i`
-- **Koyulacağı klasör:** `data/raw/ton_iot/`
+- **İndirme adresi (Kaggle — 44 özellikli hazır Network CSV):** https://www.kaggle.com/datasets/arnobbhowmik/ton-iot-network-dataset
+- **Resmi üniversite portalı (UNSW):** https://research.unsw.edu.au/projects/toniot-datasets
+- **Koyulacak dosya yolu:** `data/raw/ton_iot/train_test_network.csv` (~29.9 MB, 211.043 satır, 44 sütun, hedef etiket sütunu: `label`)
 
 ## Ham Veri İndirmeden Hemen Test Etmek İçin
 Tüm scriptler `--synthetic` bayrağını destekler. Bu bayrakla gerçek veri şemasına birebir benzeyen 1.000 satırlık küçük bir test verisi anında üretilir; böylece tüm ekip arkadaşları kodlarını beklemeden deneyebilir.

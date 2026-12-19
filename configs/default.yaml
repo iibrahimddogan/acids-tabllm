@@ -2,14 +2,16 @@ datasets:
   veremi_extension:
     raw_dir: "data/raw/veremi_extension"
     attack_id: "0709"
-    label_col: "label"
+    label_col: "class"
     entity_col: "sender"
     timestamp_col: "sendTime"
+    extra_leakage_cols: []
   ton_iot:
     raw_dir: "data/raw/ton_iot"
     label_col: "label"
     entity_col: "src_ip"
     timestamp_col: "ts"
+    extra_leakage_cols: ["type"]
 
 split:
   test_size: 0.2

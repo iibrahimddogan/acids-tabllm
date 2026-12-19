@@ -9,7 +9,6 @@ import pandas as pd
 
 LEAKAGE_COLS = {
     "label",
-    "type",
     "attack",
     "attackertype",
     "attack_type",
@@ -104,6 +103,7 @@ def _prepare_bundle(
     entity_col: str,
     timestamp_col: str,
     explicit_text_cols: list[str] | None = None,
+    extra_leakage_cols: list[str] | None = None,
 ) -> DatasetBundle:
     """Clean, sort deterministically by (entity, timestamp), and strip leakage cols."""
     df = raw_df.copy()
@@ -126,14 +126,19 @@ def _prepare_bundle(
     timestamps = pd.to_numeric(df[ts_col], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
 
     # Strip all target/leakage columns and temporary helper columns from features
+    extra_leak_set = {c.lower() for c in (extra_leakage_cols or [])}
     drop_cols = [
         c for c in df.columns
-        if c.lower() in LEAKAGE_COLS or c == label_col or c in {"_entity_tmp", "_ts_tmp"}
+        if c.lower() in LEAKAGE_COLS
+        or c.lower() in extra_leak_set
+        or c == label_col
+        or c in {"_entity_tmp", "_ts_tmp"}
     ]
     feature_df = df.drop(columns=drop_cols, errors="ignore")
 
     # Within-entity forward-fill for missing values (<0.5% per paper), zero scaling here
-    feature_df = feature_df.groupby(entity_ids, sort=False).ffill()
+    if feature_df.isna().any().any():
+        feature_df = feature_df.groupby(entity_ids, sort=False).ffill()
 
     numeric_cols: list[str] = []
     categorical_cols: list[str] = []
@@ -181,6 +186,7 @@ def load_veremi_extension(
         label_col=ds_cfg["label_col"],
         entity_col=ds_cfg["entity_col"],
         timestamp_col=ds_cfg["timestamp_col"],
+        extra_leakage_cols=ds_cfg.get("extra_leakage_cols", []),
     )
 
 
@@ -199,6 +205,7 @@ def load_ton_iot(
         entity_col=ds_cfg["entity_col"],
         timestamp_col=ds_cfg["timestamp_col"],
         explicit_text_cols=["http_uri", "http_user_agent", "dns_query", "service_log"],
+        extra_leakage_cols=ds_cfg.get("extra_leakage_cols", ["type"]),
     )
 
 
