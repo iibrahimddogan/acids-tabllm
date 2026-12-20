@@ -6,6 +6,9 @@ Bu dosya, 3 kişinin aynı projede **birbirinin kodunu bozmadan** paralel çalı
 
 ## 1. Herkesin Kullanacağı 3 Ortak Dosya Formatı
 
+> **Hazır Ortak Klasör (Google Drive):** Kişi 1 tarafından üretilmiş ham CSV'ler (`data/`), tüm sabit bölünmeler (`splits/`) ve hazır `RoBERTa` + `TCN` çıktıları (`embeddings/`) şu linkte hazırdır:  
+> https://drive.google.com/drive/folders/1AcMYov3KuWmLOgSHGgkoTBOv_B0Ile6z
+
 ### A) Bölünme Dosyaları (`splits/{dataset}_seed{seed}.npz`) — *Kişi 1 üretir, herkes kullanır*
 - Örnek dosya: `splits/veremi_extension_seed42.npz`
 - İçinde 4 dizi bulunur:

@@ -1,5 +1,13 @@
 # Veri Setleri Rehberi (`data/`)
 
+## En Hızlı Yol: Hazır Ortak Google Drive Klasörü (Önerilen)
+Ekip üyelerinin birebir aynı dosyalarla çalışması için 2 CSV dosyası, 5 seed'lik sabit `splits/` ve Kişi 1'in ürettiği hazır `embeddings/` dosyaları tek klasörde toplanmıştır:
+- **Ortak Drive Linki:** https://drive.google.com/drive/folders/1AcMYov3KuWmLOgSHGgkoTBOv_B0Ile6z
+- İndirdiğiniz klasörleri (`data/`, `splits/`, `embeddings/`) doğrudan repo köküne koyun (veya Colab'da kendi Drive'ınıza kısayol ekleyip bağlayın).
+
+---
+
+## Orijinal İndirme Kaynakları (Gerekirse)
 Ham veri dosyaları büyük olduğu için GitHub'a yüklenmez (`.gitignore` otomatik engeller), ancak klasör yapısı `.gitkeep` dosyalarıyla hazır bırakılmıştır. İki veri setini indirip tam olarak aşağıdaki konumlara koymanız gerekir:
 
 ## 1. VeReMi_Extension
