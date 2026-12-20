@@ -39,15 +39,17 @@ class RoBERTaFeatureExtractor:
         self._model.eval()
 
     @torch.no_grad()
-    def _encode_unique(self, unique_texts: list[str]) -> np.ndarray:
+    def _encode_texts(self, texts: list[str]) -> np.ndarray:
         self._load_model()
         assert self._tokenizer is not None and self._model is not None
 
-        chunks: list[np.ndarray] = []
+        hidden_size = int(self._model.config.hidden_size)
+        out = np.empty((len(texts), hidden_size), dtype=np.float32)
         use_amp = self.device.startswith("cuda") and torch.cuda.is_available()
 
-        for start in range(0, len(unique_texts), self.batch_size):
-            batch_texts = unique_texts[start : start + self.batch_size]
+        for start in range(0, len(texts), self.batch_size):
+            end = min(start + self.batch_size, len(texts))
+            batch_texts = texts[start:end]
             encoded = self._tokenizer(
                 batch_texts,
                 return_tensors="pt",
@@ -64,10 +66,9 @@ class RoBERTaFeatureExtractor:
             mask = encoded["attention_mask"].unsqueeze(-1).type_as(hidden)  # (B, L, 1)
             summed = (hidden * mask).sum(dim=1)
             counts = mask.sum(dim=1).clamp(min=1e-9)
-            pooled = (summed / counts).float().cpu().numpy()
-            chunks.append(pooled)
+            out[start:end] = (summed / counts).float().cpu().numpy()
 
-        return np.vstack(chunks).astype(np.float32, copy=False)
+        return out
 
     def extract(self, texts: Sequence[str]) -> np.ndarray:
         """Encode a sequence of texts into an (N, D) float32 embedding matrix."""
@@ -77,13 +78,17 @@ class RoBERTaFeatureExtractor:
         text_list = [str(t) for t in texts]
         if self.deduplicate:
             unique_texts = list(dict.fromkeys(text_list))
-            index_map = {txt: idx for idx, txt in enumerate(unique_texts)}
-            inverse_idx = np.array([index_map[txt] for txt in text_list], dtype=np.int64)
-            unique_emb = self._encode_unique(unique_texts)
-            embeddings = unique_emb[inverse_idx]
+            # Only use deduplication lookup if it actually saves significant work/memory
+            if len(unique_texts) < int(0.8 * len(text_list)):
+                index_map = {txt: idx for idx, txt in enumerate(unique_texts)}
+                inverse_idx = np.array([index_map[txt] for txt in text_list], dtype=np.int64)
+                unique_emb = self._encode_texts(unique_texts)
+                embeddings = unique_emb[inverse_idx]
+            else:
+                embeddings = self._encode_texts(text_list)
         else:
-            embeddings = self._encode_unique(text_list)
+            embeddings = self._encode_texts(text_list)
 
         if not np.isfinite(embeddings).all():
             raise RuntimeError("RoBERTa embeddings contain NaN or Inf values.")
-        return embeddings.astype(np.float32, copy=False)
+        return embeddings
