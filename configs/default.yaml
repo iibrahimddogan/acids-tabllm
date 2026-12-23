@@ -6,12 +6,30 @@ datasets:
     entity_col: "sender"
     timestamp_col: "sendTime"
     extra_leakage_cols: []
+    target_attack_ratio: 0.30
+    balance_seed: 42
+    roberta_text_cols: ["type", "sender", "senderPseudo"]
   ton_iot:
     raw_dir: "data/raw/ton_iot"
     label_col: "label"
     entity_col: "src_ip"
     timestamp_col: "ts"
     extra_leakage_cols: ["type"]
+    stratify_attack_col: "type"
+    target_attack_ratio: 0.24
+    balance_seed: 42
+    roberta_text_cols:
+      - "proto"
+      - "service"
+      - "conn_state"
+      - "dns_query"
+      - "ssl_version"
+      - "ssl_cipher"
+      - "http_method"
+      - "http_uri"
+      - "http_user_agent"
+      - "weird_name"
+      - "weird_addl"
 
 split:
   test_size: 0.2
@@ -33,7 +51,10 @@ branches:
     kernel_size: 3
     num_layers: 3
     dropout: 0.1
-    batch_size: 512
+    batch_size: 1024
+    epochs: 10
+    lr: 0.001
+    max_train_windows: 250000
   tabllm:
     model_name: "distilbert-base-uncased"
     layer_index: -1

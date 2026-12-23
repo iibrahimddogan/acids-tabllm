@@ -75,6 +75,9 @@ def main() -> None:
             num_layers=tcfg["num_layers"],
             dropout=tcfg["dropout"],
             batch_size=tcfg["batch_size"],
+            epochs=tcfg.get("epochs", 10),
+            lr=tcfg.get("lr", 1e-3),
+            max_train_windows=tcfg.get("max_train_windows", 250_000),
             seed=args.seed,
         )
         tcn_emb = tcn.extract(X_num, bundle.entity_ids, split["train_idx"])

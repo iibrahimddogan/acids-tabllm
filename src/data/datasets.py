@@ -31,6 +31,7 @@ class DatasetBundle:
     textual_cols: list[str]
     label_col: str
     dataset_name: str
+    roberta_text_cols: list[str] | None = None
 
 
 def _read_tabular_files(raw_dir: Path, max_rows: int | None = None) -> pd.DataFrame:
@@ -96,6 +97,53 @@ def _resolve_col(df: pd.DataFrame, preferred: str, fallbacks: list[str]) -> str 
     return None
 
 
+def _align_attack_ratio(
+    df: pd.DataFrame,
+    y: np.ndarray,
+    target_attack_ratio: float | None,
+    balance_seed: int = 42,
+    stratify_col: str | None = None,
+) -> tuple[pd.DataFrame, np.ndarray]:
+    """Deterministically downsample majority attacks to match the paper's attack ratio.
+
+    Keeps all normal rows (`y == 0`) and samples attack rows (`y == 1`) proportionally
+    across attack subtypes (if `stratify_col` exists) so unsupervised FEIF sees
+    normal traffic as the majority class, matching Frimpong et al. (2025).
+    """
+    if target_attack_ratio is None:
+        return df, y
+
+    normal_idx = np.flatnonzero(y == 0)
+    attack_idx = np.flatnonzero(y == 1)
+    if len(normal_idx) == 0 or len(attack_idx) == 0:
+        return df, y
+
+    desired_attacks = int(round(len(normal_idx) * target_attack_ratio / (1.0 - target_attack_ratio)))
+    if desired_attacks >= len(attack_idx):
+        return df, y
+
+    rng = np.random.default_rng(balance_seed)
+    if stratify_col and stratify_col in df.columns:
+        subtypes = df.iloc[attack_idx][stratify_col].astype(str).to_numpy()
+        unique_types, counts = np.unique(subtypes, return_counts=True)
+        chosen_parts: list[np.ndarray] = []
+        allocated = 0
+        for i, (stype, cnt) in enumerate(zip(unique_types, counts)):
+            type_idx = attack_idx[subtypes == stype]
+            if i == len(unique_types) - 1:
+                k = max(1, min(len(type_idx), desired_attacks - allocated))
+            else:
+                k = max(1, min(len(type_idx), int(round(desired_attacks * (cnt / len(attack_idx))))))
+            chosen_parts.append(rng.choice(type_idx, size=k, replace=False))
+            allocated += k
+        chosen_attacks = np.concatenate(chosen_parts)
+    else:
+        chosen_attacks = rng.choice(attack_idx, size=desired_attacks, replace=False)
+
+    keep_idx = np.sort(np.concatenate([normal_idx, chosen_attacks]))
+    return df.iloc[keep_idx].reset_index(drop=True), y[keep_idx]
+
+
 def _prepare_bundle(
     raw_df: pd.DataFrame,
     dataset_name: str,
@@ -104,10 +152,23 @@ def _prepare_bundle(
     timestamp_col: str,
     explicit_text_cols: list[str] | None = None,
     extra_leakage_cols: list[str] | None = None,
+    target_attack_ratio: float | None = None,
+    balance_seed: int = 42,
+    stratify_attack_col: str | None = None,
+    roberta_text_cols: list[str] | None = None,
 ) -> DatasetBundle:
-    """Clean, sort deterministically by (entity, timestamp), and strip leakage cols."""
+    """Clean, optionally align attack ratio, sort deterministically, and strip leakage cols."""
     df = raw_df.copy()
     y = _extract_binary_labels(df, label_col)
+
+    strat_col = stratify_attack_col or (label_col if label_col in df.columns else None)
+    df, y = _align_attack_ratio(
+        df=df,
+        y=y,
+        target_attack_ratio=target_attack_ratio,
+        balance_seed=balance_seed,
+        stratify_col=strat_col,
+    )
     df["_y_tmp"] = y
 
     ent_col = _resolve_col(df, entity_col, ["sender", "vehicle_id", "src_ip", "session_id"])
@@ -159,6 +220,12 @@ def _prepare_bundle(
             else:
                 categorical_cols.append(col)
 
+    valid_roberta_cols = (
+        [c for c in roberta_text_cols if c in feature_df.columns]
+        if roberta_text_cols
+        else None
+    )
+
     return DatasetBundle(
         df=feature_df,
         y=y_sorted,
@@ -169,6 +236,7 @@ def _prepare_bundle(
         textual_cols=textual_cols,
         label_col=label_col,
         dataset_name=dataset_name,
+        roberta_text_cols=valid_roberta_cols,
     )
 
 
@@ -177,7 +245,7 @@ def load_veremi_extension(
     cfg: dict[str, Any],
     max_rows: int | None = None,
 ) -> DatasetBundle:
-    """Load VeReMi_Extension (attack_id 0709) dataset without label leakage."""
+    """Load VeReMi_Extension dataset aligned to paper's 70:30 ratio without leakage."""
     ds_cfg = cfg["datasets"]["veremi_extension"]
     raw_df = _read_tabular_files(Path(raw_dir), max_rows=max_rows)
     return _prepare_bundle(
@@ -187,6 +255,10 @@ def load_veremi_extension(
         entity_col=ds_cfg["entity_col"],
         timestamp_col=ds_cfg["timestamp_col"],
         extra_leakage_cols=ds_cfg.get("extra_leakage_cols", []),
+        target_attack_ratio=ds_cfg.get("target_attack_ratio"),
+        balance_seed=int(ds_cfg.get("balance_seed", 42)),
+        stratify_attack_col=ds_cfg["label_col"],
+        roberta_text_cols=ds_cfg.get("roberta_text_cols"),
     )
 
 
@@ -195,7 +267,7 @@ def load_ton_iot(
     cfg: dict[str, Any],
     max_rows: int | None = None,
 ) -> DatasetBundle:
-    """Load ToN-IoT dataset without label leakage."""
+    """Load ToN-IoT dataset aligned to paper's 76:24 ratio without leakage."""
     ds_cfg = cfg["datasets"]["ton_iot"]
     raw_df = _read_tabular_files(Path(raw_dir), max_rows=max_rows)
     return _prepare_bundle(
@@ -206,26 +278,40 @@ def load_ton_iot(
         timestamp_col=ds_cfg["timestamp_col"],
         explicit_text_cols=["http_uri", "http_user_agent", "dns_query", "service_log"],
         extra_leakage_cols=ds_cfg.get("extra_leakage_cols", ["type"]),
+        target_attack_ratio=ds_cfg.get("target_attack_ratio"),
+        balance_seed=int(ds_cfg.get("balance_seed", 42)),
+        stratify_attack_col=ds_cfg.get("stratify_attack_col", "type"),
+        roberta_text_cols=ds_cfg.get("roberta_text_cols"),
     )
 
 
 def build_text_inputs(bundle: DatasetBundle) -> list[str]:
-    """Build deterministic non-label text strings for the RoBERTa branch.
+    """Build informative, non-label text strings for the RoBERTa branch.
 
-    Note on VeReMi_Extension assumption: VeReMi_Extension primarily contains
-    kinematic/message metadata rather than rich free-text logs. When `textual_cols`
-    is empty, we deterministically format non-label categorical/metadata fields
-    (never `y`) so the RoBERTa branch operates reproducibly.
+    Uses `bundle.roberta_text_cols` when configured (e.g., protocol, service,
+    connection state, DNS/SSL/HTTP/weird logs for ToN-IoT; message/sender metadata
+    for VeReMi_Extension), skipping empty `'-'` placeholder values so RoBERTa
+    receives rich semantic context instead of blank dashes. Never uses `y`.
     """
-    cols = bundle.textual_cols if bundle.textual_cols else bundle.categorical_cols
-    if not cols:
+    if bundle.roberta_text_cols:
+        cols = bundle.roberta_text_cols
+    elif bundle.textual_cols:
+        cols = bundle.textual_cols
+    elif bundle.categorical_cols:
+        cols = bundle.categorical_cols
+    else:
         cols = bundle.numeric_cols[:4]
 
+    skip_tokens = {"", "-", "missing", "nan", "none"}
     texts: list[str] = []
     sub_df = bundle.df[cols]
     for row in sub_df.itertuples(index=False, name=None):
-        parts = [f"{col}: {val}" for col, val in zip(cols, row)]
-        texts.append(" | ".join(parts))
+        parts = []
+        for col, val in zip(cols, row):
+            sval = str(val).strip()
+            if sval.lower() not in skip_tokens:
+                parts.append(f"{col}: {sval}")
+        texts.append(" | ".join(parts) if parts else "empty_event")
     return texts
 
 

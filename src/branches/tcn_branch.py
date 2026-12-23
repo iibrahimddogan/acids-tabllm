@@ -120,8 +120,44 @@ def build_entity_windows(
     return windows
 
 
+class TCNAutoencoder(nn.Module):
+    """Self-supervised TCN autoencoder for leak-free temporal representation learning."""
+
+    def __init__(
+        self,
+        input_size: int,
+        window_size: int,
+        hidden_channels: int = 64,
+        output_dim: int = 32,
+        kernel_size: int = 3,
+        num_layers: int = 3,
+        dropout: float = 0.1,
+    ) -> None:
+        super().__init__()
+        self.input_size = input_size
+        self.window_size = window_size
+        self.encoder = TCNEncoder(
+            input_size=input_size,
+            hidden_channels=hidden_channels,
+            output_dim=output_dim,
+            kernel_size=kernel_size,
+            num_layers=num_layers,
+            dropout=dropout,
+        )
+        self.decoder = nn.Sequential(
+            nn.Linear(output_dim, hidden_channels),
+            nn.ReLU(),
+            nn.Linear(hidden_channels, input_size * window_size),
+        )
+
+    def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        z = self.encoder(x)
+        recon = self.decoder(z).view(-1, self.input_size, self.window_size)
+        return z, recon
+
+
 class TCNFeatureExtractor:
-    """Leak-free TCN feature extractor: scales strictly on `train_idx`."""
+    """Leak-free, self-supervised TCN feature extractor (fits strictly on `train_idx`)."""
 
     def __init__(
         self,
@@ -131,7 +167,10 @@ class TCNFeatureExtractor:
         kernel_size: int = 3,
         num_layers: int = 3,
         dropout: float = 0.1,
-        batch_size: int = 512,
+        batch_size: int = 1024,
+        epochs: int = 10,
+        lr: float = 1e-3,
+        max_train_windows: int = 250_000,
         seed: int = 42,
         device: str | None = None,
     ) -> None:
@@ -142,17 +181,19 @@ class TCNFeatureExtractor:
         self.num_layers = num_layers
         self.dropout = dropout
         self.batch_size = batch_size
+        self.epochs = epochs
+        self.lr = lr
+        self.max_train_windows = max_train_windows
         self.seed = seed
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
 
-    @torch.no_grad()
     def extract(
         self,
         X_num: np.ndarray,
         entity_ids: np.ndarray,
         train_idx: np.ndarray,
     ) -> np.ndarray:
-        """Fit StandardScaler on `train_idx` only, build windows, and encode."""
+        """Fit StandardScaler and self-supervised TCN on `train_idx` only, then encode all."""
         if X_num.ndim != 2 or X_num.shape[1] == 0:
             raise ValueError(f"Expected 2D non-empty numeric matrix, got {X_num.shape}")
 
@@ -166,25 +207,59 @@ class TCNFeatureExtractor:
         if torch.cuda.is_available():
             torch.cuda.manual_seed_all(self.seed)
 
-        model = TCNEncoder(
+        ae = TCNAutoencoder(
             input_size=X_num.shape[1],
+            window_size=self.window_size,
             hidden_channels=self.hidden_channels,
             output_dim=self.output_dim,
             kernel_size=self.kernel_size,
             num_layers=self.num_layers,
             dropout=self.dropout,
         ).to(self.device)
-        model.eval()
 
-        chunks: list[np.ndarray] = []
-        for start in range(0, len(windows), self.batch_size):
-            batch = torch.from_numpy(windows[start : start + self.batch_size]).to(self.device)
-            emb = model(batch).float().cpu().numpy()
-            chunks.append(emb)
+        if self.epochs > 0:
+            rng = np.random.default_rng(self.seed)
+            if len(train_idx) > self.max_train_windows:
+                fit_indices = rng.choice(train_idx, size=self.max_train_windows, replace=False)
+            else:
+                fit_indices = train_idx.copy()
 
-        result = np.vstack(chunks).astype(np.float32, copy=False)
-        if result.shape != (len(X_num), self.output_dim):
-            raise RuntimeError(f"Unexpected TCN output shape: {result.shape}")
-        if not np.isfinite(result).all():
+            optimizer = torch.optim.Adam(ae.parameters(), lr=self.lr)
+            criterion = nn.MSELoss()
+            ae.train()
+            first_loss = 0.0
+            last_loss = 0.0
+            for epoch in range(self.epochs):
+                rng.shuffle(fit_indices)
+                epoch_loss = 0.0
+                n_batches = 0
+                for start in range(0, len(fit_indices), self.batch_size):
+                    idx_batch = fit_indices[start : start + self.batch_size]
+                    batch = torch.from_numpy(windows[idx_batch]).to(self.device)
+                    optimizer.zero_grad()
+                    _, recon = ae(batch)
+                    loss = criterion(recon, batch)
+                    loss.backward()
+                    optimizer.step()
+                    epoch_loss += float(loss.item())
+                    n_batches += 1
+                avg_loss = epoch_loss / max(1, n_batches)
+                if epoch == 0:
+                    first_loss = avg_loss
+                last_loss = avg_loss
+            print(
+                f"[TCN train] seed={self.seed} | train_windows={len(fit_indices)} | "
+                f"epochs={self.epochs} | recon_mse: {first_loss:.4f} -> {last_loss:.4f}"
+            )
+
+        ae.eval()
+        out = np.empty((len(X_num), self.output_dim), dtype=np.float32)
+        with torch.no_grad():
+            for start in range(0, len(windows), self.batch_size):
+                end = min(start + self.batch_size, len(windows))
+                batch = torch.from_numpy(windows[start:end]).to(self.device)
+                out[start:end] = ae.encoder(batch).float().cpu().numpy()
+
+        if not np.isfinite(out).all():
             raise RuntimeError("TCN embeddings contain NaN or Inf values.")
-        return result
+        return out
