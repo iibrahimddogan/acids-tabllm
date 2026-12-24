@@ -1,0 +1,211 @@
+% ============================================================================
+% IEEE Conference Paper (Strictly 4 Pages Including References)
+% Project: Multi-Branch RoBERTa + TCN + TabLLM Feature Fusion for A-CIDS
+% Scaffold & Part 3 Sections authored by Kişi 3 (ready to merge Part 1 & Part 2)
+% ============================================================================
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+% ----------------------------------------------------------------------------
+% TITLE & AUTHORS (Kişi 3 — replace placeholders with real group member info)
+% ----------------------------------------------------------------------------
+\title{Multi-Modal Anomaly Detection in Vehicular Fog Networks via RoBERTa, TCN, and TabLLM Feature Fusion}
+
+\author{
+\IEEEauthorblockN{Member 1 Name, Member 2 Name, Member 3 Name}
+\IEEEauthorblockA{\textit{Department of Computer Engineering} \\
+\textit{University Name}, City, Turkey \\
+\{member1, member2, member3\}@university.edu.tr}
+}
+
+\maketitle
+
+% ----------------------------------------------------------------------------
+% ABSTRACT & KEYWORDS (Kişi 3 — finalize numeric values after M1-M4 finish)
+% ----------------------------------------------------------------------------
+\begin{abstract}
+Vehicular fog computing networks (VFNs) enable low-latency safety and traffic services at the network edge, yet their high mobility and heterogeneous telemetry expose them to spoofing, denial-of-service, and misbehavior attacks. Recently, Frimpong et al. proposed the Adaptive Collaborative Intrusion Detection System (A-CIDS), combining RoBERTa textual embeddings and Temporal Convolutional Network (TCN) sequential features with UMAP compression, Variational Autoencoder (VAE) feature selection, and a Fine-Grained Extended Isolation Forest (FEIF) detector. However, vehicular and IoT intrusion logs are predominantly structured tabular records whose cross-column interactions are only partially captured by text-only or numeric-only encoders. In this paper, we first rigorously reproduce the original A-CIDS detection pipeline under a leakage-free five-seed 80/20 stratified protocol on the VeReMi\_Extension and ToN-IoT benchmarks, and then extend its feature extraction stage with a third TabLLM branch. Because TabLLM originally targets few-shot tabular classification rather than representation learning, we adapt it via label-free natural-language row serialization and masked mean pooling over intermediate hidden states of a frozen pretrained transformer (\texttt{distilbert-base-uncased}). Across four controlled configurations (M1: RoBERTa+TCN, M2: RoBERTa+TabLLM, M3: TCN+TabLLM, and M4: RoBERTa+TCN+TabLLM) sharing identical splits and downstream UMAP--VAE--FEIF modules, we conduct a three-level evaluation comparing published A-CIDS figures, our reproduced baseline, and TabLLM-augmented variants. [TODO: Insert key quantitative findings on F1, Macro-F1, FPR, and inference latency once M1--M4 complete.]
+\end{abstract}
+
+\begin{IEEEkeywords}
+Vehicular fog computing, intrusion detection, A-CIDS, TabLLM, RoBERTa, Temporal Convolutional Network, multi-modal feature fusion, anomaly detection.
+\end{IEEEkeywords}
+
+% ----------------------------------------------------------------------------
+% SECTION I: INTRODUCTION (Kişi 3 — Complete)
+% ----------------------------------------------------------------------------
+\section{Introduction}
+Vehicular fog computing networks (VFNs) extend cloud capabilities to vehicles and roadside units (RSUs), supporting latency-critical intelligent transportation applications such as cooperative awareness, collision avoidance, and dynamic traffic management~\cite{hou2016vfc}. Because VFN nodes communicate continuously over open wireless channels while operating under strict resource and latency constraints, they are highly susceptible to both vehicular misbehavior (e.g., position falsification, velocity spoofing, message suppression) and general network intrusions (e.g., denial-of-service, scanning, and man-in-the-middle attacks)~\cite{mourad2021vfncids}. Traditional centralized intrusion detection systems (IDSs) struggle to scale under rapidly shifting topologies, motivating decentralized collaborative intrusion detection systems (CIDSs) deployed directly at edge fog nodes~\cite{vasilomanolakis2015cids}.
+
+To address accuracy, latency, and coordination bottlenecks in VFN security, Frimpong et al.~\cite{frimpong2025acids} introduced the Adaptive Collaborative Intrusion Detection System (A-CIDS). Its local detection pipeline extracts semantic features from textual logs via RoBERTa~\cite{liu2019roberta} and sequential dynamics from time-series telemetry via a Temporal Convolutional Network (TCN)~\cite{bai2018tcn}, compresses the fused representations with Uniform Manifold Approximation and Projection (UMAP)~\cite{mcinnes2018umap}, selects informative latent dimensions using a Variational Autoencoder (VAE)~\cite{kingma2014vae}, and scores anomalies with a Fine-Grained Extended Isolation Forest (FEIF). While A-CIDS reports strong detection accuracy on the VeReMi\_Extension~\cite{kamel2020veremi} and ToN-IoT~\cite{booij2022toniot} datasets, vehicular and IoT intrusion datasets are fundamentally heterogeneous tabular records containing tightly coupled numerical, categorical, and protocol attributes. Processing textual and numerical subsets in separate branches can overlook fine-grained cross-field semantics (e.g., protocol--port--byte-count combinations or joint kinematic anomalies), particularly in datasets such as VeReMi\_Extension that lack rich free-text logs.
+
+In this work, we investigate whether augmenting A-CIDS with a tabular language-model representation branch based on TabLLM~\cite{hegselmann2023tabllm} improves anomaly detection without compromising methodological rigor or introducing data leakage. Our main contributions are fourfold:
+\begin{enumerate}
+    \item \textbf{Leakage-Free Reproduction of A-CIDS (M1):} Because the reference repository released with~\cite{frimpong2025acids} omits dataset loading, train--test splitting, and VAE implementation, we build a clean, reproducible RoBERTa+TCN+UMAP+VAE+FEIF baseline enforcing strictly train-only fitting across five stratified 80/20 splits on VeReMi\_Extension and ToN-IoT.
+    \item \textbf{Adaptation of TabLLM to Embedding Extraction:} Unlike standard TabLLM classification, we design a leakage-guarded, sentinel-aware tabular serialization template and extract masked mean-pooled intermediate hidden representations from a frozen pretrained transformer (\texttt{distilbert-base-uncased})~\cite{sanh2019distilbert}, yielding seed-invariant embeddings aligned row-by-row with RoBERTa and TCN.
+    \item \textbf{Controlled Four-Way Ablation (M1--M4):} Holding data splits, normalization, UMAP, VAE, and FEIF fixed, we systematically isolate each branch's contribution across M1 (RoBERTa+TCN), M2 (RoBERTa+TabLLM), M3 (TCN+TabLLM), and M4 (RoBERTa+TCN+TabLLM).
+    \item \textbf{Three-Level Evaluation and Reproducibility Analysis:} We compare reported paper figures, our reproduced M1 baseline, and M2--M4 across Precision, Recall, F1, Macro-F1, False Positive Rate (FPR), ROC-AUC, and inference latency, transparently documenting dataset and implementation discrepancies.
+\end{enumerate}
+
+% ----------------------------------------------------------------------------
+% SECTION II: RELATED WORK (Kişi 3 — Complete)
+% ----------------------------------------------------------------------------
+\section{Related Work}
+Our architecture integrates four core lines of research: collaborative VFN intrusion detection (A-CIDS), contextual text encoders (RoBERTa), dilated sequence models (TCN), and language-model-based tabular representation learning (TabLLM).
+
+\textbf{Collaborative IDS and A-CIDS:}
+Collaborative IDS frameworks coordinate local edge detectors to counter distributed vehicular attacks~\cite{vasilomanolakis2015cids,mourad2021vfncids}. Frimpong et al.~\cite{frimpong2025acids} proposed A-CIDS, coupling a multi-stage local anomaly detector with a Modified Probabilistic Synchronous Parallel (MPSP) reporting protocol. Locally, A-CIDS ingests raw vehicular/IoT telemetry, builds multimodal embeddings with RoBERTa and TCN, projects concatenated vectors via UMAP~\cite{mcinnes2018umap}, applies a 32-dimensional VAE~\cite{kingma2014vae} that ranks latent dimensions by $\mathrm{Var}(\mu_i)+\mathbb{E}[\sigma_i]$, and classifies anomalies using FEIF---an extension of Isolation Forest~\cite{liu2008iforest} and Extended Isolation Forest~\cite{hariri2021eif} that introduces fine-grained multi-hyperplane splits near decision boundaries ($|\text{split}| < \epsilon$). Its output is an unsupervised anomaly score thresholded at $\theta=\mu_C+2\sigma_C$.
+
+\textbf{RoBERTa Textual Encoder:}
+RoBERTa~\cite{liu2019roberta} removes next-sentence prediction and trains a deep bidirectional transformer with dynamic masking on large corpora. Within A-CIDS, RoBERTa takes tokenized textual fields (e.g., network service logs, HTTP/DNS strings, or formatted metadata) as input and outputs dense contextual vectors ($\mathbb{R}^{768}$) capturing semantic patterns across unstructured log fields.
+
+\textbf{Temporal Convolutional Network (TCN):}
+TCNs~\cite{bai2018tcn} model sequential dependencies using causal/dilated 1D convolutions with residual connections, achieving exponentially growing receptive fields without recurrent bottlenecks. In A-CIDS, the TCN receives fixed-length per-vehicle or per-session numeric sliding windows ($W \times F$) ordered chronologically and outputs compact temporal embeddings ($\mathbb{R}^{32}$) summarizing short-term kinematic or traffic dynamics.
+
+\textbf{TabLLM for Tabular Data:}
+Hegselmann et al.~\cite{hegselmann2023tabllm} introduced TabLLM, demonstrating that serializing structured tabular rows into natural-language statements (specifically the \emph{Text Template}, ``\textit{The \{column\} is \{value\}.}'') enables pretrained large language models to exploit world knowledge and cross-column semantics in few-shot tabular classification. Crucially, the original TabLLM paradigm outputs class-token probabilities via prompt-based classification or parameter-efficient fine-tuning rather than standalone feature vectors. In this study, we bridge that gap by repurposing TabLLM serialization into a label-free intermediate embedding extractor whose outputs fuse directly with RoBERTa and TCN inside A-CIDS.
+
+% ----------------------------------------------------------------------------
+% SECTION III: PROPOSED METHOD (Architecture Fig + III-A by Kişi 3; III-B/C by Kişi 2)
+% ----------------------------------------------------------------------------
+\section{Proposed Method}
+Fig.~\ref{fig:arch} illustrates our extended three-branch A-CIDS+TabLLM pipeline. Given a chronologically ordered, leakage-free dataset $\mathcal{D}=\{(\mathbf{x}_i, y_i)\}_{i=1}^{N}$, three parallel extractors---RoBERTa, TCN, and TabLLM---produce row-aligned representations that pass into a shared downstream UMAP--VAE--FEIF detection stack.
+
+\begin{figure*}[t]
+\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.45cm and 0.65cm,
+    box/.style={rectangle, draw=black!80, rounded corners=2pt, align=center, font=\footnotesize, minimum height=0.82cm, inner sep=4pt},
+    data/.style={box, fill=gray!12, minimum width=2.1cm},
+    branch/.style={box, fill=blue!10, minimum width=2.55cm},
+    tabllm/.style={box, fill=orange!18, draw=orange!80!black, line width=0.9pt, minimum width=2.55cm},
+    core/.style={box, fill=green!10, minimum width=1.85cm},
+    outbox/.style={box, fill=red!10, minimum width=1.9cm},
+    arr/.style={-{Stealth[length=2mm]}, semithick}
+]
+\node[data] (raw) {Raw Telemetry\\{\scriptsize VeReMi\_Ext / ToN-IoT}\\{\scriptsize (No Target Labels)}};
+
+\node[branch, above right=0.55cm and 0.85cm of raw] (rob) {\textbf{RoBERTa Branch}\\{\scriptsize Textual/Meta Fields}\\{\scriptsize $\mathbf{e}^{\text{rob}}_i \in \mathbb{R}^{768}$}};
+\node[branch, right=0.85cm of raw] (tcn) {\textbf{TCN Branch}\\{\scriptsize Per-Entity Windows ($W\!=\!10$)}\\{\scriptsize $\mathbf{e}^{\text{tcn}}_i \in \mathbb{R}^{32}$}};
+\node[tabllm, below right=0.55cm and 0.85cm of raw] (tab) {\textbf{TabLLM Branch (Ours)}\\{\scriptsize Text Serialization + DistilBERT}\\{\scriptsize Layer $l\!=\!-1$, Mean Pool $\in \mathbb{R}^{768}$}};
+
+\node[core, right=0.95cm of tcn] (fuse) {\textbf{Align \& Fuse}\\{\scriptsize Train-Only Scaling}\\{\scriptsize M1 / M2 / M3 / M4}};
+\node[core, right=0.6cm of fuse] (umap) {\textbf{UMAP}\\{\scriptsize Fit on Train Only}\\{\scriptsize $d_{\text{umap}}=32$}};
+\node[core, right=0.6cm of umap] (vae) {\textbf{VAE Selector}\\{\scriptsize Latent $J\!=\!32$}\\{\scriptsize Top-$k=16$}};
+\node[outbox, right=0.6cm of vae] (feif) {\textbf{FEIF Detector}\\{\scriptsize 100 Trees, $\epsilon\!=\!0.05$}\\{\scriptsize $\theta=\mu_C+2\sigma_C$}};
+
+\draw[arr] (raw.east) -- ++(0.35,0) |- (rob.west);
+\draw[arr] (raw.east) -- (tcn.west);
+\draw[arr] (raw.east) -- ++(0.35,0) |- (tab.west);
+
+\draw[arr] (rob.east) -- ++(0.35,0) |- ([yshift=4pt]fuse.west);
+\draw[arr] (tcn.east) -- (fuse.west);
+\draw[arr] (tab.east) -- ++(0.35,0) |- ([yshift=-4pt]fuse.west);
+
+\draw[arr] (fuse) -- (umap);
+\draw[arr] (umap) -- (vae);
+\draw[arr] (vae) -- (feif);
+\end{tikzpicture}%
+}
+\caption{Overview of the extended A-CIDS+TabLLM local anomaly detection pipeline. All branches preserve exact row ordering (\texttt{row\_ids}) without target labels, and all learnable downstream stages (scaling, UMAP, VAE, and FEIF) are fitted exclusively on \texttt{train\_idx}.}
+\label{fig:arch}
+\end{figure*}
+
+% --- SUBSECTION III-A: Kişi 3 (Complete) ---
+\subsection{TabLLM Serialization and Hidden-Layer Embedding Extraction}
+Standard TabLLM~\cite{hegselmann2023tabllm} appends a classification question to each serialized row and reads class probabilities from the language modeling head. Because A-CIDS requires continuous feature vectors for unsupervised UMAP--VAE--FEIF anomaly detection, we instead formulate TabLLM as a deterministic, leakage-free representation extractor operating in two stages:
+
+\textbf{1) Leakage-Guarded Tabular Serialization:}
+For each record $\mathbf{x}_i$ with strictly non-label feature columns $\mathcal{F}$ (explicitly excluding \texttt{class} in VeReMi\_Extension and both \texttt{label} and multi-class \texttt{type} in ToN-IoT), we apply the TabLLM \emph{Text Template}:
+\begin{equation}
+s(\mathbf{x}_i) = \bigoplus_{c \in \mathcal{F}_{\text{active}}(\mathbf{x}_i)} \text{``The } \phi(c) \text{ is } \psi(x_{i,c})\text{.''}
+\label{eq:serialize}
+\end{equation}
+where $\phi(c)$ maps schema identifiers to human-readable phrases (e.g., \texttt{src\_bytes} $\mapsto$ \textit{source bytes}, \texttt{spd\_0} $\mapsto$ \textit{speed X}), $\psi(\cdot)$ formats integers cleanly and rounds floating-point values to compact precision, and $\bigoplus$ denotes space-separated concatenation. Crucially, Zeek/log sentinel entries (such as ``\texttt{-}'', ``\texttt{missing}'', or \texttt{NaN}) are omitted from $\mathcal{F}_{\text{active}}(\mathbf{x}_i)$ while preserving meaningful numerical zeros (e.g., zero payload bytes or stationary velocity). Removing inactive protocol sentinels prevents sparse HTTP/SSL/DNS placeholders in ToN-IoT from exhausting the transformer token budget ($L_{\max}=256$) and keeps active attributes intact without truncation. Overly long free-text strings (e.g., user-agent headers) are capped at 80 characters so no single field crowds out subsequent tabular columns.
+
+\textbf{2) Intermediate Hidden-State Extraction:}
+Each serialized string $s(\mathbf{x}_i)$ is tokenized and passed through a frozen pretrained DistilBERT encoder~\cite{sanh2019distilbert} (\texttt{distilbert-base-uncased}, 6 transformer layers, hidden dimension $d_{\text{tab}}=768$) without any fine-tuning or label supervision. Rather than using a classification head, we extract the hidden-state tensor $\mathbf{H}^{(l)}_i \in \mathbb{R}^{L_i \times d_{\text{tab}}}$ at layer $l$ (configured to $l=-1$, i.e., the final transformer layer, while supporting arbitrary intermediate layers $l \in \{-L,\dots,L\}$) and apply attention-masked mean pooling over non-padding tokens:
+\begin{equation}
+\mathbf{e}^{\text{tab}}_i = \frac{\sum_{t=1}^{L_i} m_{i,t}\,\mathbf{h}^{(l)}_{i,t}}{\max\!\left(\sum_{t=1}^{L_i} m_{i,t},\,\varepsilon\right)} \in \mathbb{R}^{768},
+\label{eq:tabllm_pool}
+\end{equation}
+where $m_{i,t} \in \{0,1\}$ is the attention mask for token $t$. Because serialization is strictly row-local and the encoder parameters are frozen, $\mathbf{e}^{\text{tab}}_i$ depends solely on $\mathbf{x}_i$ and involves zero cross-sample or train/test statistic sharing. Consequently, a single precomputed float32 matrix $\mathbf{E}^{\text{tab}} \in \mathbb{R}^{N \times 768}$ is guaranteed leak-free across all five stratified seeds while maintaining exact 1-to-1 alignment with $\mathbf{E}^{\text{rob}}$ and $\mathbf{E}^{\text{tcn}}$. To scale to multi-million-row datasets such as VeReMi\_Extension ($\approx$2.71M rows after 70:30 class-ratio alignment, $\approx$7.8~GB in float32), our implementation streams batch serialization directly into memory-mapped \texttt{.npy} arrays with periodic checkpointing and automatic deduplication on repetitive subsets.
+
+% --- SUBSECTION III-B & III-C: Placeholder for Kişi 2 ---
+\subsection{Multi-Branch Alignment and Feature Fusion}
+\textcolor{blue}{[TODO -- Kişi 2: Describe sample-wise alignment via \texttt{row\_ids}, train-only feature normalization (\texttt{StandardScaler} / L2 scaling fitted exclusively on \texttt{train\_idx}), concatenation dimensions for M1 ($768+32=800$), M2 ($768+768=1536$), M3 ($32+768=800$), and M4 ($768+32+768=1568$), plus optional attention-based fusion if evaluated.]}
+
+\subsection{UMAP Compression, VAE Feature Selection, and FEIF Classification}
+\textcolor{blue}{[TODO -- Kişi 2: Concisely formalize the fixed downstream pipeline shared across M1--M4: train-only UMAP reduction ($d_{\text{umap}}=32$), VAE training (Algorithm~2, latent dim $J=32$, 50 epochs, Adam $\alpha=10^{-3}$) with latent importance $\mathrm{Imp}[j]=\mathrm{Var}(\mu_j)+\mathrm{mean}(\exp(\log\sigma_j))$ selecting top-$k=16$ features, and FEIF anomaly scoring (Algorithm~3, $N=100$ trees, max depth $10$, fine-grained split threshold $\epsilon=0.05$, dynamic threshold $\theta=\mu_C+2\sigma_C$).]}
+
+% ----------------------------------------------------------------------------
+% SECTION IV: EXPERIMENTAL SETUP (Placeholder for Kişi 1)
+% ----------------------------------------------------------------------------
+\section{Experimental Setup}
+\textcolor{blue}{[TODO -- Kişi 1: Document (1) VeReMi\_Extension (\texttt{mixalldata\_clean.csv}) and ToN-IoT (\texttt{train\_test\_network.csv}) feature types (numeric, categorical, textual, temporal) and deterministic class-ratio alignment to the paper's 70:30 and 76:24 distributions (\texttt{balance\_seed=42}); (2) exact reproduction of Frimpong et al.'s 80/20 stratified hold-out protocol across 5 fixed seeds (42--46) shared identically across M1--M4; (3) leakage-prevention safeguards (entity-bounded self-supervised TCN windows, train-only scaler/UMAP/VAE/FEIF); (4) reproduction discrepancies vs. the reference paper (dataset sizes, \texttt{Project-A-CIDS} missing components, RoBERTa text-field selection); and (5) software/hardware specs.]}
+
+% ----------------------------------------------------------------------------
+% SECTION V: RESULTS AND DISCUSSION (Placeholder for Kişi 2 & Kişi 1)
+% ----------------------------------------------------------------------------
+\section{Results and Discussion}
+
+\begin{table*}[t]
+\centering
+\caption{Three-Level Performance Comparison (Mean $\pm$ Std Across 5 Seeds) on VeReMi\_Extension and ToN-IoT. Paper Values Are Taken Directly From Frimpong et al.~\cite{frimpong2025acids} (Table~2 / Table~7).}
+\label{tab:results}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{llccccccc}
+\toprule
+\textbf{Dataset} & \textbf{Model / Experiment} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{Macro-F1} & \textbf{FPR} & \textbf{ROC-AUC} & \textbf{Inf. Time (ms)} \\
+\midrule
+\multirow{5}{*}{VeReMi\_Ext.}
+  & Ref. Paper (A-CIDS FEIF)~\cite{frimpong2025acids} & 0.9905 & 0.9892 & 0.9902 & --- & 0.0200$^\dagger$ & 0.9911 & 55.0$^\ddagger$ \\
+  & M1: RoBERTa + TCN (Reprod.) & TBD & TBD & TBD & TBD & TBD & TBD & TBD \\
+  & M2: RoBERTa + TabLLM & TBD & TBD & TBD & TBD & TBD & TBD & TBD \\
+  & M3: TCN + TabLLM & TBD & TBD & TBD & TBD & TBD & TBD & TBD \\
+  & \textbf{M4: RoBERTa + TCN + TabLLM} & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} \\
+\midrule
+\multirow{5}{*}{ToN-IoT}
+  & Ref. Paper (A-CIDS FEIF)~\cite{frimpong2025acids} & 0.9918 & 0.9904 & 0.9912 & --- & 0.0200$^\dagger$ & 0.9925 & 55.0$^\ddagger$ \\
+  & M1: RoBERTa + TCN (Reprod.) & TBD & TBD & TBD & TBD & TBD & TBD & TBD \\
+  & M2: RoBERTa + TabLLM & TBD & TBD & TBD & TBD & TBD & TBD & TBD \\
+  & M3: TCN + TabLLM & TBD & TBD & TBD & TBD & TBD & TBD & TBD \\
+  & \textbf{M4: RoBERTa + TCN + TabLLM} & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} \\
+\bottomrule
+\multicolumn{9}{l}{\scriptsize $^\dagger$Overall A-CIDS FPR reported in Table~7 of~\cite{frimpong2025acids}. $^\ddagger$Local $T_{\text{FS}}+T_{\text{AD}} = 35+20$~ms reported in Sec.~4.7 of~\cite{frimpong2025acids} (excluding 95~ms MPSP communication).}
+\end{tabular}
+\end{table*}
+
+\textcolor{blue}{[TODO -- Kişi 2 \& Kişi 1: Populate Table~\ref{tab:results} from \texttt{results/*.json} across seeds 42--46 and discuss: (i) gap between published A-CIDS metrics and reproduced M1 (accounting for strict leakage-free splits and dataset subset differences), (ii) marginal contribution of TabLLM in M2 and M3 relative to M1, (iii) triple-fusion gain in M4, (iv) class imbalance, FPR, confusion-matrix error modes, and computational/inference latency trade-offs of adding a third transformer encoder.]}
+
+% ----------------------------------------------------------------------------
+% SECTION VI: CONCLUSION (Kişi 3 — Update quantitative summary once M1-M4 finish)
+% ----------------------------------------------------------------------------
+\section{Conclusion}
+In this paper, we reproduced the local anomaly detection pipeline of A-CIDS under a strictly leakage-free five-seed 80/20 stratified evaluation protocol and extended it with a third TabLLM feature extraction branch. By replacing TabLLM's original few-shot classification head with sentinel-aware natural-language serialization and masked mean pooling over frozen DistilBERT hidden states, we integrated structured cross-column tabular semantics directly alongside RoBERTa textual embeddings and TCN sequential patterns within a unified UMAP--VAE--FEIF framework. Controlled ablations across M1--M4 on VeReMi\_Extension and ToN-IoT [TODO: summarize exact empirical outcome on Macro-F1, FPR, and latency trade-off once M1--M4 finish]. Future work will explore intermediate layer selection, lightweight distilled or quantized backbones for sub-10~ms edge inference on RSUs, attention-weighted branch fusion, and end-to-end integration with the collaborative MPSP synchronization protocol under adversarial perturbations.
+
+% ----------------------------------------------------------------------------
+% REFERENCES (Kişi 3 — Complete BibTeX)
+% ----------------------------------------------------------------------------
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
