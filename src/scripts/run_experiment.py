@@ -17,6 +17,8 @@ from src.models import (
     VAEFeatureSelector,
 )
 
+_WARM_UP_ROWS = 256
+
 
 def _load_branch_embedding(
     embeddings_dir: Path,
@@ -120,6 +122,9 @@ def main() -> None:
 
     # Detection latency over the whole test set: UMAP + VAE + one FEIF scoring pass.
     # Branch embeddings are precomputed, so encoder time is not included.
+    # A few train rows go through first, so that one-time JIT compilation is not timed.
+    warm_up = umap_model.transform(fuser.transform(branches, train_idx[:_WARM_UP_ROWS]))
+    feif_model.anomaly_score(vae_model.transform(warm_up))
     score_parts = []
     inference_time_ms = 0.0
     for rows in _chunks(test_idx):
