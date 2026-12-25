@@ -192,7 +192,7 @@ A record is labeled as an attack if $C(\mathbf{z}) \ge \theta$, with $\theta = \
 \caption{Three-Level Performance Comparison (Mean $\pm$ Std Across 5 Seeds) on VeReMi\_Extension and ToN-IoT. Paper Values Are Taken Directly From Frimpong et al.~\cite{frimpong2025acids} (Table~2 / Table~7).}
 \label{tab:results}
 \scriptsize
-\setlength{\tabcolsep}{4.5pt}
+\setlength{\tabcolsep}{2.4pt}
 \begin{tabular}{llccccccc}
 \toprule
 \textbf{Dataset} & \textbf{Model / Experiment} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{Macro-F1} & \textbf{FPR} & \textbf{ROC-AUC} & \textbf{Inf. Time (ms)} \\
@@ -206,16 +206,20 @@ A record is labeled as an attack if $C(\mathbf{z}) \ge \theta$, with $\theta = \
 \midrule
 \multirow{5}{*}{ToN-IoT}
   & Ref. Paper (A-CIDS FEIF)~\cite{frimpong2025acids} & 0.9918 & 0.9904 & 0.9912 & --- & 0.0200$^\dagger$ & 0.9925 & 55.0$^\ddagger$ \\
-  & M1: RoBERTa + TCN (Reprod.) & TBD & TBD & TBD & TBD & TBD & TBD & TBD \\
-  & M2: RoBERTa + TabLLM & TBD & TBD & TBD & TBD & TBD & TBD & TBD \\
-  & M3: TCN + TabLLM & TBD & TBD & TBD & TBD & TBD & TBD & TBD \\
-  & \textbf{M4: RoBERTa + TCN + TabLLM} & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} & \textbf{TBD} \\
+  & M1: RoBERTa + TCN (Reprod.) & $0.215\pm0.181$ & $0.034\pm0.028$ & $0.059\pm0.048$ & $0.454\pm0.028$ & $0.039\pm0.009$ & $0.598\pm0.080$ & TBD \\
+  & M2: RoBERTa + TabLLM & $0.017\pm0.030$ & $0.004\pm0.007$ & $0.007\pm0.011$ & $0.412\pm0.010$ & $0.093\pm0.017$ & $0.431\pm0.090$ & TBD \\
+  & M3: TCN + TabLLM & $0.073\pm0.044$ & $0.017\pm0.009$ & $0.027\pm0.015$ & $0.429\pm0.009$ & $0.069\pm0.010$ & $0.395\pm0.041$ & TBD \\
+  & M4: RoBERTa + TCN + TabLLM & $0.087\pm0.050$ & $0.013\pm0.005$ & $0.023\pm0.010$ & $0.432\pm0.007$ & $0.048\pm0.012$ & $0.642\pm0.023$ & TBD \\
 \bottomrule
 \multicolumn{9}{l}{\scriptsize $^\dagger$Overall A-CIDS FPR reported in Table~7 of~\cite{frimpong2025acids}. $^\ddagger$Local $T_{\text{FS}}+T_{\text{AD}} = 35+20$~ms reported in Sec.~4.7 of~\cite{frimpong2025acids} (excluding 95~ms MPSP communication).}
 \end{tabular}
 \end{table*}
 
-\textcolor{blue}{[TODO -- Kişi 2 \& Kişi 1: Populate Table~\ref{tab:results} from \texttt{results/*.json} across seeds 42--46 and discuss: (i) gap between published A-CIDS metrics and reproduced M1 (accounting for strict leakage-free splits and dataset subset differences), (ii) marginal contribution of TabLLM in M2 and M3 relative to M1, (iii) triple-fusion gain in M4, (iv) class imbalance, FPR, confusion-matrix error modes, and computational/inference latency trade-offs of adding a third transformer encoder.]}
+\textbf{Gap to the published results (ToN-IoT).} None of our configurations approaches the published figures. M1 reaches an ROC-AUC of $0.598$ and an F1 of $0.059$, against $0.9925$ and $0.9912$ in~\cite{frimpong2025acids}. The threshold rule explains only part of this gap: it caps recall at 83\%, but the threshold-free ROC-AUC is also low. The score ranking itself is therefore weak. M1 flags 3.8\% of the test records on average, and most of these are benign (392 false alarms against 109 detected attacks out of 3158). Accuracy ($0.738$) is misleading here, because labeling every record as normal would give $0.760$.
+
+\textbf{Contribution of TabLLM (ToN-IoT).} Replacing a branch with TabLLM hurts. M2 and M3 have a higher FPR than M1 in all five seeds, and their mean ROC-AUC is below $0.5$, so attacks tend to be ranked as \emph{more} normal than benign traffic. Adding TabLLM as a third branch (M4) gives the highest mean ROC-AUC ($0.642$) and a smaller spread across seeds, but M4 exceeds M1 in only three of five seeds and the difference is not significant (paired $t$-test, $t=1.27$, $p>0.05$). At the fixed threshold, M4 detects fewer attacks than M1 (43 against 109 on average) with more false alarms (478 against 392). We therefore find no evidence that TabLLM improves A-CIDS on ToN-IoT.
+
+\textcolor{blue}{[TODO: VeReMi\_Extension rows and discussion; inference time column.]}
 
 % ----------------------------------------------------------------------------
 % SECTION VI: CONCLUSION (Kişi 3 — Update quantitative summary once M1-M4 finish)
