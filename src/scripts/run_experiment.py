@@ -80,7 +80,6 @@ def main() -> None:
         max_fit_samples=ucfg.get("max_fit_samples"),
     ).fit(X_train_fused)
     X_train_umap = umap_model.transform(X_train_fused)
-    X_test_umap = umap_model.transform(X_test_fused)
 
     vcfg = cfg["vae"]
     vae_model = VAEFeatureSelector(
@@ -92,7 +91,6 @@ def main() -> None:
         seed=args.seed,
     ).fit(X_train_umap)
     X_train_vae = vae_model.transform(X_train_umap)
-    X_test_vae = vae_model.transform(X_test_umap)
 
     fcfg = cfg["feif"]
     feif_model = FineGrainedExtendedIsolationForest(
@@ -103,9 +101,12 @@ def main() -> None:
         seed=args.seed,
     ).fit(X_train_vae)
 
+    # Detection latency over the whole test set: UMAP + VAE + one FEIF scoring pass.
+    # Branch embeddings are precomputed, so encoder time is not included.
     t0 = time.perf_counter()
+    X_test_vae = vae_model.transform(umap_model.transform(X_test_fused))
     scores = feif_model.anomaly_score(X_test_vae)
-    y_pred = feif_model.predict(X_test_vae)
+    y_pred = (scores >= feif_model.theta_).astype(np.int64)
     inference_time_ms = (time.perf_counter() - t0) * 1000.0
 
     metrics = compute_metrics(
