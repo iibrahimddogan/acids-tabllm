@@ -202,10 +202,10 @@ A record is labeled as an attack if $C(\mathbf{z}) \ge \theta$, with $\theta = \
 \midrule
 \multirow{5}{*}{ToN-IoT}
   & Ref. Paper (A-CIDS FEIF)~\cite{frimpong2025acids} & 0.9918 & 0.9904 & 0.9912 & --- & 0.0200$^\dagger$ & 0.9925 & 55.0$^\ddagger$ \\
-  & M1: RoBERTa + TCN (Reprod.) & $0.215\pm0.181$ & $0.034\pm0.028$ & $0.059\pm0.048$ & $0.454\pm0.028$ & $0.039\pm0.009$ & $0.598\pm0.080$ & TBD \\
-  & M2: RoBERTa + TabLLM & $0.012\pm0.024$ & $0.004\pm0.007$ & $0.006\pm0.011$ & $0.412\pm0.007$ & $0.089\pm0.012$ & $0.463\pm0.034$ & TBD \\
-  & M3: TCN + TabLLM & $0.073\pm0.044$ & $0.017\pm0.009$ & $0.027\pm0.015$ & $0.429\pm0.009$ & $0.069\pm0.010$ & $0.395\pm0.041$ & TBD \\
-  & M4: RoBERTa + TCN + TabLLM & $0.087\pm0.050$ & $0.013\pm0.005$ & $0.023\pm0.010$ & $0.432\pm0.007$ & $0.048\pm0.012$ & $0.642\pm0.023$ & TBD \\
+  & M1: RoBERTa + TCN (Reprod.) & $0.215\pm0.181$ & $0.034\pm0.028$ & $0.059\pm0.048$ & $0.454\pm0.028$ & $0.039\pm0.009$ & $0.598\pm0.080$ & $0.381\pm0.037$ \\
+  & M2: RoBERTa + TabLLM & $0.012\pm0.024$ & $0.004\pm0.007$ & $0.006\pm0.011$ & $0.412\pm0.007$ & $0.089\pm0.012$ & $0.463\pm0.034$ & $0.551\pm0.105$ \\
+  & M3: TCN + TabLLM & $0.073\pm0.044$ & $0.017\pm0.009$ & $0.027\pm0.015$ & $0.429\pm0.009$ & $0.069\pm0.010$ & $0.395\pm0.041$ & $0.395\pm0.105$ \\
+  & M4: RoBERTa + TCN + TabLLM & $0.087\pm0.050$ & $0.013\pm0.005$ & $0.023\pm0.010$ & $0.432\pm0.007$ & $0.048\pm0.012$ & $0.642\pm0.023$ & $0.542\pm0.093$ \\
 \bottomrule
 \multicolumn{9}{l}{\scriptsize $^\dagger$Overall A-CIDS FPR reported in Table~7 of~\cite{frimpong2025acids}. $^\ddagger$Local $T_{\text{FS}}+T_{\text{AD}} = 35+20$~ms reported in Sec.~4.7 of~\cite{frimpong2025acids} (excluding 95~ms MPSP communication).} \\
 \multicolumn{9}{l}{\scriptsize $^\S$Per record. Ours: UMAP, VAE and FEIF over the whole test set on two CPU threads, divided by its size, without the RoBERTa, TCN and TabLLM encoders.}
@@ -240,7 +240,7 @@ A record is labeled as an attack if $C(\mathbf{z}) \ge \theta$, with $\theta = \
 
 \textbf{Contribution of TabLLM.} The effect depends on the dataset. On VeReMi\_Extension, M4 has the highest F1 and Macro-F1. It exceeds M1 in Macro-F1 in all five seeds (paired $t$-test, $p=0.046$) with a slightly lower FPR. M3 has the highest ROC-AUC ($p=0.048$ against M1) and the lowest FPR. These gains are small and the $p$-values are not corrected for multiple comparisons, so we regard them as weak evidence. On ToN-IoT, replacing a branch with TabLLM hurts: M2 and M3 have a higher FPR than M1 in all five seeds and a mean ROC-AUC below $0.5$, so attacks tend to be ranked as \emph{more} normal than benign traffic. M4 has the highest mean ROC-AUC, but its advantage over M1 is not significant ($p=0.27$), and at the fixed threshold it detects fewer attacks with more false alarms. M2 has the highest FPR on both datasets, so the TCN branch appears to limit false alarms.
 
-\textbf{Cost.} On VeReMi\_Extension, the stages after the encoders take 74\% longer per record for M4 than for M1, because UMAP compares wider vectors. M4 also needs one more transformer pass per record, which we did not time.
+\textbf{Cost.} The stages after the encoders take longer per record for M4 than for M1 (74\% on VeReMi\_Extension, 42\% on ToN-IoT), because UMAP compares wider vectors. M4 also needs one more transformer pass per record, which we did not time.
 
 \textbf{Limitations.} Our ToN-IoT file is smaller than that of~\cite{frimpong2025acids}, unreported details had to be assumed (branch scaling, VAE hidden size, FEIF sub-hyperplanes), and the encoders were not adapted to network data. We therefore do not claim that the published results are wrong, only that we could not reproduce them from the description.
 
