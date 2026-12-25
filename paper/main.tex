@@ -148,12 +148,33 @@ Each serialized string $s(\mathbf{x}_i)$ is tokenized and passed through a froze
 \end{equation}
 where $m_{i,t} \in \{0,1\}$ is the attention mask for token $t$. Because serialization is strictly row-local and the encoder parameters are frozen, $\mathbf{e}^{\text{tab}}_i$ depends solely on $\mathbf{x}_i$ and involves zero cross-sample or train/test statistic sharing. Consequently, a single precomputed float32 matrix $\mathbf{E}^{\text{tab}} \in \mathbb{R}^{N \times 768}$ is guaranteed leak-free across all five stratified seeds while maintaining exact 1-to-1 alignment with $\mathbf{E}^{\text{rob}}$ and $\mathbf{E}^{\text{tcn}}$. To scale to multi-million-row datasets such as VeReMi\_Extension ($\approx$2.71M rows after 70:30 class-ratio alignment, $\approx$7.8~GB in float32), our implementation streams batch serialization directly into memory-mapped \texttt{.npy} arrays with periodic checkpointing and automatic deduplication on repetitive subsets.
 
-% --- SUBSECTION III-B & III-C: Placeholder for Kişi 2 ---
+% --- SUBSECTION III-B & III-C: Kişi 2 ---
 \subsection{Multi-Branch Alignment and Feature Fusion}
-\textcolor{blue}{[TODO -- Kişi 2: Describe sample-wise alignment via \texttt{row\_ids}, train-only feature normalization (\texttt{StandardScaler} / L2 scaling fitted exclusively on \texttt{train\_idx}), concatenation dimensions for M1 ($768+32=800$), M2 ($768+768=1536$), M3 ($32+768=800$), and M4 ($768+32+768=1568$), plus optional attention-based fusion if evaluated.]}
+Embeddings are aligned by row index. Let $\mathbf{e}^{(b)}_i \in \mathbb{R}^{D_b}$ be the embedding of record $i$ from branch $b$. With the training mean $\boldsymbol{\mu}_b$ and standard deviation $\boldsymbol{\sigma}_b$, the fused vector is
+\begin{equation}
+\mathbf{x}_i = \Big\Vert_{b \in \mathcal{B}} \; \frac{1}{\sqrt{D_b}} \, \big(\mathbf{e}^{(b)}_i - \boldsymbol{\mu}_b\big) \oslash \boldsymbol{\sigma}_b ,
+\label{eq:fusion}
+\end{equation}
+where $\Vert$ is concatenation and $\oslash$ is element-wise division. Dimensions that are constant on the training set are set to zero. The factor $1/\sqrt{D_b}$ gives every branch the same expected contribution to squared Euclidean distances. Without it, the 768-dimensional RoBERTa branch would account for 96\% of the distance next to the 32-dimensional TCN branch, and the ablation would mostly measure width. This normalization is our assumption, as~\cite{frimpong2025acids} specifies none. The fused width is 800 for M1 and M3, 1536 for M2 and 1568 for M4.
 
 \subsection{UMAP Compression, VAE Feature Selection, and FEIF Classification}
-\textcolor{blue}{[TODO -- Kişi 2: Concisely formalize the fixed downstream pipeline shared across M1--M4: train-only UMAP reduction ($d_{\text{umap}}=32$), VAE training (Algorithm~2, latent dim $J=32$, 50 epochs, Adam $\alpha=10^{-3}$) with latent importance $\mathrm{Imp}[j]=\mathrm{Var}(\mu_j)+\mathrm{mean}(\exp(\log\sigma_j))$ selecting top-$k=16$ features, and FEIF anomaly scoring (Algorithm~3, $N=100$ trees, max depth $10$, fine-grained split threshold $\epsilon=0.05$, dynamic threshold $\theta=\mu_C+2\sigma_C$).]}
+\textbf{UMAP}~\cite{mcinnes2018umap} maps $\mathbf{x}_i$ to $\mathbb{R}^{32}$ (15 neighbors, minimum distance 0.1, Euclidean metric). A-CIDS concatenates the reduced features of its two datasets; since their records are unrelated and cannot be paired, we process each dataset separately.
+
+\textbf{VAE} training follows Algorithm~2 of~\cite{frimpong2025acids}: 32 latent dimensions, 50 epochs, batch size 128 and Adam with learning rate $10^{-3}$. Encoder and decoder each have one hidden layer of 64 units (our choice; not reported in the paper). Latent dimension $j$ is then ranked by
+\begin{equation}
+\mathrm{Imp}_j = \mathrm{Var}(\mu_j) + \mathbb{E}\left[\sigma_j\right],
+\label{eq:importance}
+\end{equation}
+computed over the training set. The means $\mu_j$ of the 16 highest-ranked dimensions form the detector input $\mathbf{z}_i$.
+
+\textbf{FEIF} extends the extended isolation forest~\cite{hariri2021eif}. Each node draws a random unit normal $\mathbf{w}$ and a point $\mathbf{p}$ within the range of its data, and splits on the sign of $s = \mathbf{w}^{\top}(\mathbf{z}-\mathbf{p})$. Records with $|s| < \varepsilon$, where $\varepsilon = 0.05$, lie too close to the hyperplane for a reliable decision. Algorithm~3 of~\cite{frimpong2025acids} creates ``multiple sub-hyperplanes'' for them without giving details; we draw three inside this band and use their majority vote. A split that leaves one side empty is redrawn. With 100 trees of maximum depth 10, the anomaly score is
+\begin{equation}
+C(\mathbf{z}) = 2^{-\bar{h}(\mathbf{z})/c(n)},
+\label{eq:score}
+\end{equation}
+where $\bar{h}$ is the mean path length over the trees, $n$ is the number of training rows and $c(n)$ is the mean length of an unsuccessful binary search tree lookup. A leaf holding $m$ records at depth $d$ has path length $d + c(m)$.
+
+A record is labeled as an attack if $C(\mathbf{z}) \ge \theta$, with $\theta = \mu_C + 2\sigma_C$ computed from training scores. This rule limits the achievable recall. By Cantelli's inequality, at most $1/(1+2^2) = 20\%$ of the training records can reach $\theta$, whatever the score distribution. If a fraction $\pi > 0.2$ of the records are attacks, training recall cannot exceed $0.2/\pi$, and test recall is subject to approximately the same limit under a stratified split. For our attack ratios of 30\% (VeReMi\_Extension) and 24\% (ToN-IoT), the limits are 67\% and 83\%. We therefore also report ROC-AUC, which does not depend on the threshold.
 
 % ----------------------------------------------------------------------------
 % SECTION IV: EXPERIMENTAL SETUP (Placeholder for Kişi 1)

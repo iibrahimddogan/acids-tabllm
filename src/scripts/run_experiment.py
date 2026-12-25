@@ -77,6 +77,7 @@ def main() -> None:
         min_dist=ucfg["min_dist"],
         metric=ucfg["metric"],
         random_state=args.seed,
+        max_fit_samples=ucfg.get("max_fit_samples"),
     ).fit(X_train_fused)
     X_train_umap = umap_model.transform(X_train_fused)
     X_test_umap = umap_model.transform(X_test_fused)
