@@ -67,7 +67,7 @@ umap:
   n_neighbors: 15
   min_dist: 0.1
   metric: "euclidean"
-  max_fit_samples: null  # e.g. 100000: learn the manifold on that many random train rows
+  max_fit_samples: 100000  # fit on this many random train rows; only VeReMi_Extension has more
 
 vae:
   latent_dim: 32
