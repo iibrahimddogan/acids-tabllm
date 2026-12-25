@@ -54,6 +54,17 @@ def test_umap_shapes_determinism_and_subsampled_fit(rng):
     np.testing.assert_array_equal(*runs)
 
 
+def test_umap_is_reproducible_with_duplicated_disconnected_rows(rng):
+    """Fails if the eigensolver restarts of the spectral initialization are unseeded."""
+    centers = 50 * rng.normal(size=(4, 1, 20))
+    X = np.repeat(centers + rng.normal(size=(4, 8, 20)), 20, axis=1).reshape(-1, 20)
+    runs = [
+        LeakFreeUMAP(n_components=8, random_state=1).fit(X.astype(np.float32))._model.embedding_
+        for _ in range(2)
+    ]
+    np.testing.assert_array_equal(*runs)
+
+
 def test_vae_learns_and_follows_importance_formula(rng):
     basis = rng.normal(size=(3, 12))
     X = (rng.normal(size=(2000, 3)) @ basis).astype(np.float32)

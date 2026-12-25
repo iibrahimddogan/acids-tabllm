@@ -1,7 +1,35 @@
 """Leak-free UMAP dimensionality reducer (Part 2 — Kişi 2)."""
 
+import contextlib
+import functools
+import inspect
+from unittest import mock
+
 import numpy as np
+import scipy.sparse.linalg
 import umap
+
+_EIGSH_USERS = ("scipy.sparse.linalg.eigsh", "sklearn.manifold._spectral_embedding.eigsh")
+
+
+@contextlib.contextmanager
+def _seeded_eigsh(seed: int):
+    """Seed the eigensolver restarts of UMAP's spectral initialization.
+
+    Recent SciPy versions draw ARPACK restart vectors from a fresh unseeded generator
+    unless `rng` is passed, and neither umap-learn nor scikit-learn passes it. The
+    embedding then differs between identical runs whenever the neighbor graph has
+    several connected components, even with `random_state` set.
+    """
+    eigsh = scipy.sparse.linalg.eigsh
+    if "rng" not in inspect.signature(eigsh).parameters:
+        yield
+        return
+    seeded = functools.partial(eigsh, rng=np.random.default_rng(seed))
+    with contextlib.ExitStack() as stack:
+        for target in _EIGSH_USERS:
+            stack.enter_context(mock.patch(target, seeded))
+        yield
 
 
 class LeakFreeUMAP:
@@ -35,14 +63,16 @@ class LeakFreeUMAP:
             rng = np.random.default_rng(self.random_state)
             keep = rng.choice(len(X_train), self.max_fit_samples, replace=False)
             X_train = X_train[np.sort(keep)]
-        self._model = umap.UMAP(
+        model = umap.UMAP(
             n_components=self.n_components,
             n_neighbors=self.n_neighbors,
             min_dist=self.min_dist,
             metric=self.metric,
             random_state=self.random_state,
             n_jobs=1,  # umap-learn is only reproducible single-threaded
-        ).fit(X_train)
+        )
+        with _seeded_eigsh(self.random_state):
+            self._model = model.fit(X_train)
         return self
 
     def transform(self, X: np.ndarray) -> np.ndarray:
