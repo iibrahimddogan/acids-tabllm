@@ -6,8 +6,9 @@ Bu dosya, 3 kişinin aynı projede **birbirinin kodunu bozmadan** paralel çalı
 
 ## 1. Herkesin Kullanacağı 3 Ortak Dosya Formatı
 
-> **Hazır Ortak Klasör (Google Drive):** Kişi 1 tarafından üretilmiş ham CSV'ler (`data/`), tüm sabit bölünmeler (`splits/`) ve hazır `RoBERTa` + `TCN` çıktıları (`embeddings/`) şu linkte hazırdır:  
-> https://drive.google.com/drive/folders/1AcMYov3KuWmLOgSHGgkoTBOv_B0Ile6z
+> **Hazır Ortak Klasörler (Google Drive):**
+> - **Parça 1 (`data/`, `splits/`, `RoBERTa` + `TCN`):** https://drive.google.com/drive/folders/1AcMYov3KuWmLOgSHGgkoTBOv_B0Ile6z
+> - **Parça 3 (`TabLLM` — `ton_iot_tabllm.npy`, `veremi_extension_tabllm.npy`):** https://drive.google.com/drive/folders/1MevpdtKrfhZDB3F0VZwCrI7jC4Ky1gd5
 
 ### A) Bölünme Dosyaları (`splits/{dataset}_seed{seed}.npz`) — *Kişi 1 üretir, herkes kullanır*
 - Örnek dosya: `splits/veremi_extension_seed42.npz`

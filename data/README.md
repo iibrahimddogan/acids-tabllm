@@ -1,8 +1,9 @@
 # Veri Setleri Rehberi (`data/`)
 
-## En Hızlı Yol: Hazır Ortak Google Drive Klasörü (Önerilen)
-Ekip üyelerinin birebir aynı dosyalarla çalışması için 2 CSV dosyası, 5 seed'lik sabit `splits/` ve Kişi 1'in ürettiği hazır `embeddings/` dosyaları tek klasörde toplanmıştır:
-- **Ortak Drive Linki:** https://drive.google.com/drive/folders/1AcMYov3KuWmLOgSHGgkoTBOv_B0Ile6z
+## En Hızlı Yol: Hazır Ortak Google Drive Klasörleri (Önerilen)
+Ekip üyelerinin birebir aynı dosyalarla çalışması için ham CSV'ler, sabit `splits/` ve tüm kolların hazır `embeddings/` dosyaları Drive'da paylaşılmıştır:
+- **Parça 1 (`data/`, `splits/`, `RoBERTa` + `TCN` `embeddings/`):** https://drive.google.com/drive/folders/1AcMYov3KuWmLOgSHGgkoTBOv_B0Ile6z
+- **Parça 3 (`ton_iot_tabllm.npy`, `veremi_extension_tabllm.npy`):** https://drive.google.com/drive/folders/1MevpdtKrfhZDB3F0VZwCrI7jC4Ky1gd5
 - İndirdiğiniz klasörleri (`data/`, `splits/`, `embeddings/`) doğrudan repo köküne koyun (veya Colab'da kendi Drive'ınıza kısayol ekleyip bağlayın).
 
 ---

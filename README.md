@@ -66,9 +66,10 @@ Her üyenin sorumluluğu **kod + deney + 4 sayfalık bildiride ~1.3 sayfa** olar
 ## Kurulum (Kendi Bilgisayarın veya Google Colab)
 
 ### Ortak Veri, Sabit Split ve Hazır Embedding'ler (Google Drive)
-Ham veri setleri (`data/raw/`), 5 seed'lik sabit bölünmeler (`splits/`) ve Kişi 1'in ürettiği hazır `RoBERTa` + `TCN` çıktıları (`embeddings/`) tek klasörde hazırdır:
-- **Ortak Google Drive Klasörü:** https://drive.google.com/drive/folders/1AcMYov3KuWmLOgSHGgkoTBOv_B0Ile6z
-- **Colab İpucu:** Dosyaları tek tek indirmek yerine klasöre sağ tıklayıp **"Kısayol ekle (Add shortcut to Drive)"** deyin, ardından Colab'da `drive.mount('/content/drive')` ile doğrudan okuyun.
+Ham veri setleri (`data/raw/`), 5 seed'lik sabit bölünmeler (`splits/`) ve hazır çıktı dosyaları (`embeddings/`) aşağıdadır:
+- **Parça 1 — Veri, `splits/` ve `RoBERTa` + `TCN` (`embeddings/`):** https://drive.google.com/drive/folders/1AcMYov3KuWmLOgSHGgkoTBOv_B0Ile6z
+- **Parça 3 — `TabLLM` (`ton_iot_tabllm.npy`, `veremi_extension_tabllm.npy`):** https://drive.google.com/drive/folders/1MevpdtKrfhZDB3F0VZwCrI7jC4Ky1gd5
+- **Colab İpucu:** Dosyaları tek tek indirmek yerine klasörlere sağ tıklayıp **"Kısayol ekle (Add shortcut to Drive)"** deyin, ardından Colab'da `drive.mount('/content/drive')` ile doğrudan okuyun.
 
 ### 1) Kendi Bilgisayarın (`uv` + Python 3.12)
 ```bash
