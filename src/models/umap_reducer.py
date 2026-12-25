@@ -57,12 +57,18 @@ class LeakFreeUMAP:
         self.max_fit_samples = max_fit_samples
         self._model: umap.UMAP | None = None
 
+    def fit_rows(self, n_train: int) -> np.ndarray:
+        """Sorted positions of the train rows that `fit` learns from."""
+        if self.max_fit_samples is None or n_train <= self.max_fit_samples:
+            return np.arange(n_train)
+        rng = np.random.default_rng(self.random_state)
+        return np.sort(rng.choice(n_train, self.max_fit_samples, replace=False))
+
     def fit(self, X_train: np.ndarray) -> "LeakFreeUMAP":
         """Fit UMAP strictly on `X_train` (never pass test data here)."""
-        if self.max_fit_samples is not None and len(X_train) > self.max_fit_samples:
-            rng = np.random.default_rng(self.random_state)
-            keep = rng.choice(len(X_train), self.max_fit_samples, replace=False)
-            X_train = X_train[np.sort(keep)]
+        rows = self.fit_rows(len(X_train))
+        if len(rows) < len(X_train):
+            X_train = X_train[rows]
         model = umap.UMAP(
             n_components=self.n_components,
             n_neighbors=self.n_neighbors,

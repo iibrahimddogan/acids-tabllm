@@ -11,10 +11,10 @@ from src.config import load_config
 from src.data import load_split
 from src.eval import compute_metrics
 from src.models import (
+    BranchFuser,
     FineGrainedExtendedIsolationForest,
     LeakFreeUMAP,
     VAEFeatureSelector,
-    fuse_embeddings,
 )
 
 
@@ -37,6 +37,15 @@ def _load_branch_embedding(
     return arr
 
 
+def _chunks(rows: np.ndarray, size: int = 100_000) -> list[np.ndarray]:
+    """Split row indices into consecutive chunks of at most `size`."""
+    return [rows[start : start + size] for start in range(0, len(rows), size)]
+
+
+def _log(message: str) -> None:
+    print(f"[{time.strftime('%H:%M:%S')}] {message}", flush=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run M1-M4 experiment on fixed splits.")
     parser.add_argument("--dataset", required=True, choices=["veremi_extension", "ton_iot"])
@@ -57,19 +66,16 @@ def main() -> None:
 
     branch_names = cfg["experiments"][args.exp]
     emb_dir = Path(args.embeddings_dir)
-    train_branches: list[np.ndarray] = []
-    test_branches: list[np.ndarray] = []
+    branches: list[np.ndarray] = []
     for branch in branch_names:
         emb = _load_branch_embedding(emb_dir, args.dataset, branch, args.seed)
         if len(emb) != len(y):
             raise RuntimeError(f"Row count mismatch in {branch}: {len(emb)} != {len(y)}")
-        train_branches.append(emb[train_idx])
-        test_branches.append(emb[test_idx])
-
-    X_train_fused, X_test_fused = fuse_embeddings(
-        train_branches, test_branches, mode=args.fusion_mode
-    )
-    del train_branches, test_branches  # about 17 GB for M4 on VeReMi_Extension
+        branches.append(emb)
+    if args.fusion_mode != "concat":
+        raise NotImplementedError(f"Fusion mode '{args.fusion_mode}' is not implemented.")
+    fuser = BranchFuser().fit(branches, train_idx)
+    _log("branch statistics fitted")
 
     ucfg = cfg["umap"]
     umap_model = LeakFreeUMAP(
@@ -79,8 +85,15 @@ def main() -> None:
         metric=ucfg["metric"],
         random_state=args.seed,
         max_fit_samples=ucfg.get("max_fit_samples"),
-    ).fit(X_train_fused)
-    X_train_umap = umap_model.transform(X_train_fused)
+    )
+    umap_model.fit(fuser.transform(branches, train_idx[umap_model.fit_rows(len(train_idx))]))
+    _log("UMAP fitted")
+    # Project in chunks: the fused VeReMi_Extension matrix would need about 17 GB for M4.
+    train_parts = []
+    for rows in _chunks(train_idx):
+        train_parts.append(umap_model.transform(fuser.transform(branches, rows)))
+        _log(f"UMAP projected {sum(map(len, train_parts))}/{len(train_idx)} train rows")
+    X_train_umap = np.concatenate(train_parts)
 
     vcfg = cfg["vae"]
     vae_model = VAEFeatureSelector(
@@ -92,6 +105,7 @@ def main() -> None:
         seed=args.seed,
     ).fit(X_train_umap)
     X_train_vae = vae_model.transform(X_train_umap)
+    _log("VAE fitted")
 
     fcfg = cfg["feif"]
     feif_model = FineGrainedExtendedIsolationForest(
@@ -102,13 +116,20 @@ def main() -> None:
         seed=args.seed,
     ).fit(X_train_vae)
 
+    _log("FEIF fitted")
+
     # Detection latency over the whole test set: UMAP + VAE + one FEIF scoring pass.
     # Branch embeddings are precomputed, so encoder time is not included.
-    t0 = time.perf_counter()
-    X_test_vae = vae_model.transform(umap_model.transform(X_test_fused))
-    scores = feif_model.anomaly_score(X_test_vae)
+    score_parts = []
+    inference_time_ms = 0.0
+    for rows in _chunks(test_idx):
+        X_test_fused = fuser.transform(branches, rows)
+        t0 = time.perf_counter()
+        X_test_vae = vae_model.transform(umap_model.transform(X_test_fused))
+        score_parts.append(feif_model.anomaly_score(X_test_vae))
+        inference_time_ms += (time.perf_counter() - t0) * 1000.0
+    scores = np.concatenate(score_parts)
     y_pred = (scores >= feif_model.theta_).astype(np.int64)
-    inference_time_ms = (time.perf_counter() - t0) * 1000.0
 
     metrics = compute_metrics(
         y_true=y[test_idx],
