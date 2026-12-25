@@ -31,7 +31,7 @@ def _load_branch_embedding(
         path = embeddings_dir / f"{dataset}_{branch}.npy"
     if not path.exists():
         raise FileNotFoundError(f"Missing {branch} embedding file: {path}")
-    arr = np.load(path)
+    arr = np.load(path, mmap_mode="r")  # callers copy only the rows they index
     if arr.dtype != np.float32 or arr.ndim != 2:
         raise ValueError(f"Expected 2D float32 array in {path}, got {arr.shape} {arr.dtype}")
     return arr
@@ -69,6 +69,7 @@ def main() -> None:
     X_train_fused, X_test_fused = fuse_embeddings(
         train_branches, test_branches, mode=args.fusion_mode
     )
+    del train_branches, test_branches  # about 17 GB for M4 on VeReMi_Extension
 
     ucfg = cfg["umap"]
     umap_model = LeakFreeUMAP(
