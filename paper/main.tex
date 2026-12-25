@@ -215,7 +215,7 @@ A record is labeled as an attack if $C(\mathbf{z}) \ge \theta$, with $\theta = \
 
 \textbf{Contribution of TabLLM (ToN-IoT).} Replacing a branch with TabLLM hurts. M2 and M3 have a higher FPR than M1 in all five seeds, and their mean ROC-AUC is below $0.5$, so attacks tend to be ranked as \emph{more} normal than benign traffic. Adding TabLLM as a third branch (M4) gives the highest mean ROC-AUC ($0.642$) and a smaller spread across seeds, but M4 exceeds M1 in only three of five seeds and the difference is not significant (paired $t$-test, $t=1.27$, $p>0.05$). At the fixed threshold, M4 detects fewer attacks than M1 (43 against 109 on average) with more false alarms (478 against 392). We therefore find no evidence that TabLLM improves A-CIDS on ToN-IoT.
 
-\textcolor{blue}{[TODO: VeReMi\_Extension rows and discussion; inference time column.]}
+\textcolor{blue}{[TODO: ToN-IoT numbers above predate the UMAP seeding fix and are being regenerated; VeReMi\_Extension rows and discussion; inference time column.]}
 
 % ----------------------------------------------------------------------------
 % SECTION VI: CONCLUSION (Kişi 3 — Update quantitative summary once M1-M4 finish)
