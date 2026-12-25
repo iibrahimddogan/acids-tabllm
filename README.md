@@ -96,3 +96,26 @@ python -m src.scripts.prepare_splits --dataset veremi_extension --synthetic
 # 2) RoBERTa ve TCN özelliklerini çıkar (sadece TCN için --skip-roberta ekleyebilirsin):
 python -m src.scripts.extract_m1 --dataset veremi_extension --seed 42 --synthetic
 ```
+
+---
+
+## Gerçek Deneyleri Çalıştırma (M1–M4, 5 seed)
+
+1. Yukarıdaki iki Drive klasöründeki `splits/*.npz` dosyalarını `splits/` altına, bütün `.npy` dosyalarını `embeddings/` altına koyun. Ham veri gerekmez.
+2. Deneyleri çalıştırın:
+
+```bash
+# Tek deney (sonuç: results/ton_iot_M4_seed42.json)
+python -m src.scripts.run_experiment --dataset ton_iot --exp M4 --seed 42
+
+# İki veri setinde M1-M4, seed 42-46 (toplam 40 deney; bitmiş olanları atlar)
+python -m src.scripts.run_part3 --exps M1 M2 M3 M4 --skip-existing
+
+# Yalnızca ortalama ve standart sapmalar
+python -m src.scripts.run_part3 --exps M1 M2 M3 M4 --summary-only
+```
+
+- **Süre:** 4 çekirdekli bir CPU'da deney başına ToN-IoT yaklaşık 4–9 dakika, VeReMi_Extension yaklaşık 75–100 dakika. GPU gerekmez.
+- **Disk:** VeReMi_Extension'ın RoBERTa ve TabLLM dosyaları 8,3'er GB.
+- Makaledeki standart sapmalar örneklem standart sapmasıdır (n−1); `--summary-only` n'e böler, bu yüzden biraz daha küçük değerler gösterir.
+- Testler: `python -m pytest -q`
