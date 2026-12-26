@@ -148,14 +148,6 @@ where $\bar{h}$ is the mean path length across trees, $n$ is the training size, 
 \textbf{Decision rule.} A record is flagged as an attack if $C(\mathbf{z}) \ge \theta$, with $\theta = \mu_C + 2\sigma_C$ from training scores. By Cantelli's inequality, at most 20\% of values can exceed $\mu + 2\sigma$. With 30\% attacks (VeReMi\_Extension) and 24\% attacks (ToN-IoT), recall cannot exceed 67\% and 83\%, even with perfect ranking. We therefore also report threshold-free ROC-AUC.
 
 \section{Experimental Setup}
-\textbf{Datasets.} \emph{VeReMi\_Extension}~\cite{kamel2020veremi} holds vehicle messages with send times, sender IDs, and kinematic fields (position, speed, acceleration, heading). We use the combined Mendeley CSV (\texttt{mixalldata\_clean.csv}, 3{,}194{,}808 rows, 30 columns across 39 scenarios) in place of the unmerged \texttt{attack\_id~0709} files. \emph{ToN-IoT}~\cite{booij2022toniot} holds network flows; we use the public \texttt{train\_test\_network.csv} (211{,}043 flows, 44 columns), since the 2.69M-row version in~\cite{frimpong2025acids} is not described clearly enough to rebuild. In both files we keep all normal rows and randomly sample attacks (stratified by attack subtype, seed 42) to match the published ratios: 2{,}715{,}056 VeReMi\_Extension rows (30\% attacks) and 65{,}789 ToN-IoT rows (24\% attacks). RoBERTa reads message type and sender IDs on VeReMi\_Extension (which has no text logs) and 11 non-empty protocol/log fields on ToN-IoT.
-
-\textbf{Protocol and hardware.} Following~\cite{frimpong2025acids}, we use an 80/20 stratified split repeated over five fixed seeds (42--46), shared identically by M1--M4 with no time or vehicle split. Feature extraction and M1 ran with Python~3.12, PyTorch~2.16 (CUDA~13.2), and \texttt{umap-learn}~0.6 on an NVIDIA RTX~5080 (16~GB) GPU.
-
-\textbf{Leakage control.} Labels (\texttt{class}; \texttt{label} and \texttt{type}) are removed before extraction. Scalers, the self-supervised TCN autoencoder (10 epochs, Adam, $\text{lr}=10^{-3}$), UMAP, VAE, ranking, FEIF, and $\theta$ are fitted on \texttt{train\_idx} only. Two limits of the paper's row-level split remain: (i) 10-step TCN windows can overlap neighbor train/test rows of the same entity (features only, never labels; ToN-IoT uses file order since timestamps are missing), and (ii) in VeReMi\_Extension all 24{,}663 vehicles are either purely normal or purely malicious, so the same vehicle appears in both splits.
-
-\section{Results and Discussion}
-
 \begin{table*}[t]
 \centering
 \caption{Three-Level Performance Comparison (Mean $\pm$ Std Across 5 Seeds) on VeReMi\_Extension and ToN-IoT. Paper Values Are Taken Directly From Frimpong et al.~\cite{frimpong2025acids} (Table~2 / Table~7).}
@@ -180,12 +172,20 @@ where $\bar{h}$ is the mean path length across trees, $n$ is the training size, 
   & M3: TCN + TabLLM & $0.073\pm0.044$ & $0.017\pm0.009$ & $0.027\pm0.015$ & $0.429\pm0.009$ & $0.069\pm0.010$ & $0.395\pm0.041$ & $0.395\pm0.105^\S$ \\
   & M4: RoBERTa + TCN + TabLLM & $0.087\pm0.050$ & $0.013\pm0.005$ & $0.023\pm0.010$ & $0.432\pm0.007$ & $0.048\pm0.012$ & $0.642\pm0.023$ & $0.542\pm0.093^\S$ \\
 \bottomrule
-\multicolumn{9}{l}{\scriptsize $^\dagger$Overall A-CIDS FPR (Table~7 of~\cite{frimpong2025acids}). $^\ddagger$Local $T_{\text{FS}}+T_{\text{AD}} = 55$~ms (Sec.~4.7 of~\cite{frimpong2025acids}). $^*$Warm batch-averaged UMAP+VAE+FEIF latency per test sample (ms).} \\
+\multicolumn{9}{l}{\scriptsize $^\dagger$Overall A-CIDS FPR (Table~7 of~\cite{frimpong2025acids}). $^\ddagger$Local $T_{\text{FS}}+T_{\text{AD}} = 55$~ms (Sec.~4.7 of~\cite{frimpong2025acids}). $^*$Warm batch-averaged UMAP+VAE+FEIF latency/row (ms).} \\
 \multicolumn{9}{l}{\scriptsize $^\S$Same measure on two CPU threads of a different machine, where M1 takes $0.408$~ms (VeReMi\_Extension) and $0.381$~ms (ToN-IoT).}
 \end{tabular}
 \end{table*}
 
-\begin{table}[t]
+\textbf{Datasets.} \emph{VeReMi\_Extension}~\cite{kamel2020veremi} holds vehicle messages with send times, sender IDs, and kinematic fields (position, speed, acceleration, heading). We use the combined Mendeley CSV (\texttt{mixalldata\_clean.csv}, 3{,}194{,}808 rows, 30 columns across 39 scenarios) in place of the unmerged \texttt{attack\_id~0709} files. \emph{ToN-IoT}~\cite{booij2022toniot} holds network flows; we use the public \texttt{train\_test\_network.csv} (211{,}043 flows, 44 columns), since the 2.69M-row version in~\cite{frimpong2025acids} is not described clearly enough to rebuild. In both files we keep all normal rows and randomly sample attacks (stratified by attack subtype, seed 42) to match the published ratios: 2{,}715{,}056 VeReMi\_Extension rows (30\% attacks) and 65{,}789 ToN-IoT rows (24\% attacks). RoBERTa reads message type and sender IDs on VeReMi\_Extension (which has no text logs) and 11 non-empty protocol/log fields on ToN-IoT.
+
+\textbf{Protocol and hardware.} Following~\cite{frimpong2025acids}, we use an 80/20 stratified split repeated over five fixed seeds (42--46), shared identically by M1--M4 with no time or vehicle split. Feature extraction and M1 ran with Python~3.12, PyTorch~2.16 (CUDA~13.2), and \texttt{umap-learn}~0.6 on an NVIDIA RTX~5080 (16~GB) GPU.
+
+\textbf{Leakage control.} Labels (\texttt{class}; \texttt{label} and \texttt{type}) are removed before extraction. Scalers, the self-supervised TCN autoencoder (10 epochs, Adam, $\text{lr}=10^{-3}$), UMAP, VAE, ranking, FEIF, and $\theta$ are fitted on \texttt{train\_idx} only. Two limits of the paper's row-level split remain: (i) 10-step TCN windows can overlap neighbor train/test rows of the same entity (features only, never labels; ToN-IoT uses file order since timestamps are missing), and (ii) in VeReMi\_Extension all 24{,}663 vehicles are either purely normal or purely malicious, so the same vehicle appears in both splits.
+
+\section{Results and Discussion}
+
+\begin{table}[!t]
 \centering
 \caption{Detected and Missed Attacks (TP, FN), False Alarms (FP) and Correct Normal Records (TN) on the Test Set, Mean of 5 Runs}
 \label{tab:confusion}
